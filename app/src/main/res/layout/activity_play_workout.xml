@@ -1,166 +1,187 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/playRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/type_work_bg"
     tools:context=".PlayWorkoutActivity">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        android:layout_width="0dp"
-        android:layout_height="?attr/actionBarSize"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        tools:title="Morning intervals" />
-
-    <LinearLayout
-        android:id="@+id/totalRow"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/screen_margin"
-        android:paddingVertical="8dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/toolbar">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/total_time_left"
-                android:textAppearance="?attr/textAppearanceLabelMedium"
-                android:textColor="?android:attr/textColorSecondary" />
-
-            <TextView
-                android:id="@+id/totalTime"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceHeadlineMedium"
-                tools:text="3:30" />
-        </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/pauseButton"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/pause"
-            app:icon="@drawable/ic_pause" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/stepBlock"
-        android:layout_width="0dp"
+    <View
+        android:id="@+id/statusBarScrim"
+        android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="24dp"
-        app:layout_constraintBottom_toTopOf="@id/stepTracker"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/totalRow">
-
-        <TextView
-            android:id="@+id/stepTypeBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_type_badge"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp"
-            android:textColor="@android:color/white"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            tools:text="Workout" />
-
-        <TextView
-            android:id="@+id/stepDescription"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:textAppearance="?attr/textAppearanceTitleLarge"
-            tools:text="Warm up" />
-
-        <TextView
-            android:id="@+id/stepTime"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:autoSizeMaxTextSize="104sp"
-            android:autoSizeMinTextSize="48sp"
-            android:autoSizeStepGranularity="4sp"
-            android:autoSizeTextType="uniform"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceHeadlineMedium"
-            tools:text="0:30" />
-    </LinearLayout>
+        android:background="@color/type_work_surface" />
 
     <LinearLayout
-        android:id="@+id/stepTracker"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:id="@+id/playContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="@dimen/screen_margin"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        android:paddingStart="8dp"
+        android:paddingTop="0dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="40dp">
 
-        <TextView
-            android:id="@+id/currentStepText"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            tools:text="Current: Warm up: 30s" />
+            android:layout_height="46dp">
 
-        <TextView
-            android:id="@+id/nextStepText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?android:attr/textColorSecondary"
-            tools:text="Next: Rest: 20s" />
+            <TextView
+                android:id="@+id/workoutName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="@color/white"
+                android:textSize="36sp"
+                android:textStyle="bold"
+                tools:text="Core circuit" />
+
+            <ImageView
+                android:id="@+id/closeButton"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="start|top"
+                android:layout_marginTop="11dp"
+                android:contentDescription="@string/close_workout"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close"
+                android:tint="@color/type_work_text" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="280dp"
+            android:layout_height="280dp"
+            android:layout_marginTop="16dp">
+
+            <com.example.intervalworkoutapp.ui.TimerRingView
+                android:id="@+id/ringView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <LinearLayout
+                android:id="@+id/ringOverlay"
+                android:layout_width="200dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/stepCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/type_work_text"
+                        android:textSize="11sp"
+                        tools:text="2/5" />
+
+                    <TextView
+                        android:id="@+id/stepKind"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:textColor="@color/type_work_text"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        tools:text="WORK" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/stepTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:autoSizeMaxTextSize="58sp"
+                    android:autoSizeMinTextSize="34sp"
+                    android:autoSizeStepGranularity="2sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/white"
+                    android:textStyle="bold"
+                    tools:text="1:12" />
+
+                <TextView
+                    android:id="@+id/stepName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:layout_marginTop="2dp"
+                    android:maxLines="1"
+                    android:textColor="@color/type_work_text"
+                    android:textSize="14sp"
+                    tools:text="Circuit 1" />
+            </LinearLayout>
+        </FrameLayout>
 
         <LinearLayout
+            android:id="@+id/nextSteps"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="16dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="36dp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
             android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
+            <ImageView
                 android:id="@+id/previousButton"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:paddingHorizontal="8dp"
-                android:text="@string/previous_step"
-                app:icon="@drawable/ic_skip_previous"
-                app:iconPadding="4dp" />
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_add_fab"
+                android:clickable="true"
+                android:contentDescription="@string/previous_step"
+                android:focusable="true"
+                android:padding="18dp"
+                android:src="@drawable/ic_skip_previous"
+                android:tint="@color/type_work_bg" />
 
-            <com.google.android.material.button.MaterialButton
+            <ImageView
+                android:id="@+id/pauseButton"
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:layout_marginStart="28dp"
+                android:background="@drawable/bg_add_fab"
+                android:clickable="true"
+                android:contentDescription="@string/pause"
+                android:focusable="true"
+                android:padding="30dp"
+                android:src="@drawable/ic_pause"
+                android:tint="@color/type_work_bg" />
+
+            <ImageView
                 android:id="@+id/skipButton"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:paddingHorizontal="8dp"
-                android:text="@string/skip_step"
-                app:icon="@drawable/ic_skip_next"
-                app:iconPadding="4dp" />
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="28dp"
+                android:background="@drawable/bg_add_fab"
+                android:clickable="true"
+                android:contentDescription="@string/skip_step"
+                android:focusable="true"
+                android:padding="18dp"
+                android:src="@drawable/ic_skip_next"
+                android:tint="@color/type_work_bg" />
         </LinearLayout>
     </LinearLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

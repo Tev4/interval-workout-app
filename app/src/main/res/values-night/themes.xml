@@ -1,7 +1,18 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.IntervalWorkoutApp" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+    <style name="Base.Theme.IntervalWorkoutApp" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent_stroke</item>
+        <item name="colorOnPrimary">@color/bg_edit</item>
+        <item name="colorSecondary">@color/accent_stroke</item>
+        <item name="colorSurface">@color/surface_sheet</item>
+        <item name="colorSurfaceContainer">@color/bg_edit</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_edit</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/text_muted</item>
+        <item name="android:colorBackground">@color/bg_home</item>
+        <item name="android:windowBackground">@color/bg_home</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

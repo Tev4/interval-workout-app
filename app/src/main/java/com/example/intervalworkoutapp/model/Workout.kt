@@ -5,14 +5,19 @@ import java.util.UUID
 data class Workout(
     val id: String = newId(),
     val name: String = "",
-    val intervals: List<Interval> = emptyList()
+    val intervals: List<Interval> = emptyList(),
+    val color: String = ""
 ) {
 
     val totalSeconds: Int
         get() = intervals.sumOf { it.durationSeconds }
 
     fun copyWithNewIds(name: String = this.name): Workout =
-        copy(id = newId(), name = name, intervals = intervals.map { it.copyWithNewId() })
+        copy(
+            id = newId(),
+            name = name,
+            intervals = intervals.map { it.copyWithNewId() }
+        )
 
     fun withInterval(index: Int, transform: (Interval) -> Interval): Workout {
         if (index !in intervals.indices) return this

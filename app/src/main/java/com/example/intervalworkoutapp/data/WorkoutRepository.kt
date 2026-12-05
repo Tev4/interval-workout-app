@@ -35,9 +35,9 @@ object WorkoutRepository {
     }
 
     @Synchronized
-    fun create(context: Context, name: String): Workout {
+    fun create(context: Context, name: String, color: String = ""): Workout {
         ensureLoaded(context)
-        val workout = Workout(name = name)
+        val workout = Workout(name = name, color = color)
         workouts.add(workout)
         persist(context)
         return workout
@@ -113,6 +113,7 @@ private fun Interval.toJson(): JSONObject = JSONObject()
 private fun Workout.toJson(): JSONObject = JSONObject()
     .put("id", id)
     .put("name", name)
+    .put("color", color)
     .put(
         "intervals",
         JSONArray().apply { intervals.forEach { put(it.toJson()) } }
@@ -137,6 +138,7 @@ private fun JSONObject.toWorkout(): Workout {
     return Workout(
         id = optString("id").ifBlank { Workout.newId() },
         name = optString("name"),
-        intervals = intervals
+        intervals = intervals,
+        color = optString("color")
     )
 }

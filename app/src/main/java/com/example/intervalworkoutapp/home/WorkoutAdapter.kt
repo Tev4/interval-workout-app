@@ -3,18 +3,17 @@ package com.example.intervalworkoutapp.home
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.PopupMenu
 import androidx.recyclerview.widget.RecyclerView
 import com.example.intervalworkoutapp.R
 import com.example.intervalworkoutapp.databinding.ItemWorkoutBinding
 import com.example.intervalworkoutapp.model.Workout
+import com.example.intervalworkoutapp.ui.Palette
+import com.example.intervalworkoutapp.ui.Shapes
 import com.example.intervalworkoutapp.util.TimeFormat
 
 class WorkoutAdapter(
     private val onPlay: (Workout) -> Unit,
-    private val onEdit: (Workout) -> Unit,
-    private val onDuplicate: (Workout) -> Unit,
-    private val onDelete: (Workout) -> Unit
+    private val onMenu: (Workout, View) -> Unit
 ) : RecyclerView.Adapter<WorkoutAdapter.Holder>() {
 
     private val items = mutableListOf<Workout>()
@@ -31,53 +30,40 @@ class WorkoutAdapter(
         Holder(ItemWorkoutBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.bind(items[position])
+        holder.bind(items[position], position)
     }
 
     inner class Holder(private val binding: ItemWorkoutBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(workout: Workout) {
+        fun bind(workout: Workout, position: Int) {
             val context = binding.root.context
-            binding.workoutName.text = workout.name
-            val intervalCount = context.resources.getQuantityString(
+            val cardColor = Palette.colorOf(workout.color, position)
+            val playGradient = Palette.playGradient(cardColor)
+
+            binding.root.background = Shapes.rounded(cardColor, 16f)
+            binding.playButton.background = Shapes.circleGradient(
+                playGradient[0],
+                playGradient[1]
+            )
+            binding.playButton.setColorFilter(Palette.playInk(cardColor))
+
+            binding.workoutName.text =
+                workout.name.ifBlank { context.getString(R.string.new_workout_default) }
+            binding.workoutTotal.text = TimeFormat.clock(workout.totalSeconds)
+            binding.workoutCount.text = context.resources.getQuantityString(
                 R.plurals.interval_count,
                 workout.intervals.size,
                 workout.intervals.size
             )
-            binding.workoutSummary.text = context.getString(
-                R.string.workout_summary,
-                TimeFormat.clock(workout.totalSeconds),
-                intervalCount
-            )
-            binding.playButton.setOnClickListener { onPlay(workout) }
-            binding.moreButton.setOnClickListener { showMenu(it, workout) }
-        }
 
-        private fun showMenu(anchor: View, workout: Workout) {
-            val popup = PopupMenu(anchor.context, anchor)
-            popup.menuInflater.inflate(R.menu.menu_workout_item, popup.menu)
-            popup.setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    R.id.action_edit -> {
-                        onEdit(workout)
-                        true
-                    }
-
-                    R.id.action_duplicate -> {
-                        onDuplicate(workout)
-                        true
-                    }
-
-                    R.id.action_delete -> {
-                        onDelete(workout)
-                        true
-                    }
-
-                    else -> false
-                }
+            binding.root.setOnClickListener { onPlay(workout) }
+            binding.root.setOnLongClickListener {
+                onMenu(workout, binding.moreButton)
+                true
             }
-            popup.show()
+            binding.playButton.setOnClickListener { onPlay(workout) }
+            binding.moreButton.setOnClickListener { onMenu(workout, it) }
         }
     }
 }

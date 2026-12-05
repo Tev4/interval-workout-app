@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/playRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/type_work_bg"
+    tools:context=".PlayWorkoutActivity">
+
+    <View
+        android:id="@+id/statusBarScrim"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:background="@color/type_work_surface" />
+
+    <FrameLayout
+        android:id="@+id/playContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp">
+
+            <FrameLayout
+                android:layout_width="280dp"
+                android:layout_height="280dp">
+
+                <com.example.intervalworkoutapp.ui.TimerRingView
+                    android:id="@+id/ringView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <LinearLayout
+                    android:id="@+id/ringOverlay"
+                    android:layout_width="200dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/stepCount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/type_work_text"
+                            android:textSize="11sp"
+                            tools:text="2/5" />
+
+                        <TextView
+                            android:id="@+id/stepKind"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:textColor="@color/type_work_text"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            tools:text="WORK" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/stepTime"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:autoSizeMaxTextSize="58sp"
+                        android:autoSizeMinTextSize="34sp"
+                        android:autoSizeStepGranularity="2sp"
+                        android:autoSizeTextType="uniform"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/white"
+                        android:textStyle="bold"
+                        tools:text="1:12" />
+
+                    <TextView
+                        android:id="@+id/stepName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:textColor="@color/type_work_text"
+                        android:textSize="14sp"
+                        tools:text="Circuit 1" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/nextSteps"
+                android:layout_width="170dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="26dp"
+                android:gravity="start"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp">
+
+                <TextView
+                    android:id="@+id/workoutName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textColor="@color/white"
+                    android:textSize="36sp"
+                    android:textStyle="bold"
+                    tools:text="Core circuit" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/previousButton"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/bg_add_fab"
+                        android:clickable="true"
+                        android:contentDescription="@string/previous_step"
+                        android:focusable="true"
+                        android:padding="18dp"
+                        android:src="@drawable/ic_skip_previous"
+                        android:tint="@color/type_work_bg" />
+
+                    <ImageView
+                        android:id="@+id/pauseButton"
+                        android:layout_width="76dp"
+                        android:layout_height="76dp"
+                        android:layout_marginStart="20dp"
+                        android:background="@drawable/bg_add_fab"
+                        android:clickable="true"
+                        android:contentDescription="@string/pause"
+                        android:focusable="true"
+                        android:padding="26dp"
+                        android:src="@drawable/ic_pause"
+                        android:tint="@color/type_work_bg" />
+
+                    <ImageView
+                        android:id="@+id/skipButton"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginStart="20dp"
+                        android:background="@drawable/bg_add_fab"
+                        android:clickable="true"
+                        android:contentDescription="@string/skip_step"
+                        android:focusable="true"
+                        android:padding="18dp"
+                        android:src="@drawable/ic_skip_next"
+                        android:tint="@color/type_work_bg" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/closeButton"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="22dp"
+            android:layout_marginTop="22dp"
+            android:contentDescription="@string/close_workout"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_close"
+            android:tint="@color/type_work_text" />
+    </FrameLayout>
+</FrameLayout>

@@ -22,9 +22,17 @@ class PlaybackEngine(private val intervals: List<Interval>) {
     var isFinished: Boolean = intervals.isEmpty()
         private set
 
+    val stepCount: Int
+        get() = intervals.size
+
     fun currentStep(): Interval? = intervals.getOrNull(index)
 
     fun nextStep(): Interval? = intervals.getOrNull(index + 1)
+
+    fun stepDurationSeconds(): Int = currentStep()?.durationSeconds ?: 0
+
+    fun upcomingSteps(limit: Int): List<Interval> =
+        intervals.drop(index + 1).take(limit.coerceAtLeast(0))
 
     fun stepRemainingSeconds(): Int = ceilToSeconds(stepRemainingMillis)
 
