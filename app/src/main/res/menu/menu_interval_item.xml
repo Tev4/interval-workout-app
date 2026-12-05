@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_new_above"
+        android:title="@string/new_interval_above" />
+    <item
+        android:id="@+id/action_new_below"
+        android:title="@string/new_interval_below" />
+    <item
+        android:id="@+id/action_duplicate_values"
+        android:title="@string/duplicate_values" />
+    <item
+        android:id="@+id/action_delete_interval"
+        android:title="@string/delete_interval" />
+</menu>

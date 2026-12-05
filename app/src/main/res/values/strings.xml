@@ -1,0 +1,64 @@
+<resources>
+    <string name="app_name">Interval Workout App</string>
+
+    <!-- Home -->
+    <string name="home_title">Workouts</string>
+    <string name="new_workout">New workout</string>
+    <string name="workout_name">Workout name</string>
+    <string name="workout_name_required">Enter a workout name</string>
+    <string name="create">Create</string>
+    <string name="save">Save</string>
+    <string name="rename_workout">Rename workout</string>
+    <string name="play">Play</string>
+    <string name="edit">Edit</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="delete">Delete</string>
+    <string name="more_options">More options</string>
+    <string name="home_empty_title">No workouts yet</string>
+    <string name="home_empty_body">Create a workout, then add intervals to it.</string>
+    <string name="workout_summary">Total %1$s · %2$s</string>
+    <plurals name="interval_count">
+        <item quantity="one">%d interval</item>
+        <item quantity="other">%d intervals</item>
+    </plurals>
+    <string name="delete_workout_title">Delete workout?</string>
+    <string name="delete_workout_message">“%1$s” will be permanently deleted.</string>
+    <string name="duplicate_name">%1$s (copy)</string>
+
+    <!-- Edit -->
+    <string name="add_interval">Add interval</string>
+    <string name="edit_empty_title">No intervals yet</string>
+    <string name="edit_empty_body">Add an interval to build this workout.</string>
+    <string name="move_up">Move interval up</string>
+    <string name="move_down">Move interval down</string>
+    <string name="new_interval_above">New interval above</string>
+    <string name="new_interval_below">New interval below</string>
+    <string name="duplicate_values">Duplicate values</string>
+    <string name="delete_interval">Delete interval</string>
+    <string name="duplicate_values_body">Choose what to copy from this interval, then where to copy it.</string>
+    <string name="copy_duration">Duration</string>
+    <string name="copy_description">Description</string>
+    <string name="apply_to">Apply to</string>
+    <string name="same_type">Same type as the current interval</string>
+    <string name="all_intervals">All intervals</string>
+    <string name="apply">Apply</string>
+    <string name="description_hint">Description (optional)</string>
+    <string name="decrease_duration">Decrease duration</string>
+    <string name="increase_duration">Increase duration</string>
+
+    <!-- Interval types -->
+    <string name="type_prepare">Prepare</string>
+    <string name="type_workout">Workout</string>
+    <string name="type_rest">Rest</string>
+
+    <!-- Play -->
+    <string name="total_time_left">Total time left</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="current_step">Current: %1$s: %2$s</string>
+    <string name="next_step">Next: %1$s: %2$s</string>
+    <string name="no_next_step">Next: —</string>
+    <string name="skip_step">Skip step</string>
+    <string name="previous_step">Back one step</string>
+    <string name="workout_complete">Workout complete</string>
+</resources>

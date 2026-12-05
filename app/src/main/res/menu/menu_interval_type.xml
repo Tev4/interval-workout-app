@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_type_prepare"
+        android:title="@string/type_prepare" />
+    <item
+        android:id="@+id/action_type_workout"
+        android:title="@string/type_workout" />
+    <item
+        android:id="@+id/action_type_rest"
+        android:title="@string/type_rest" />
+</menu>
