@@ -110,6 +110,15 @@ object Palette {
         )
     }
 
+    /** Muted text tint (design's #E9C4D6 on #8E3D68). */
+    fun muted(color: Int): Int = tintHsv(color, 0.16f, 0.91f)
+
+    /** Light outline for themed controls (design's #C68AAC on #8E3D68). */
+    fun outline(color: Int): Int = tintHsv(color, 0.30f, 0.78f)
+
+    fun withAlpha(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
+
     fun darken(color: Int, fraction: Float): Int {
         val f = 1f - fraction.coerceIn(0f, 1f)
         return Color.rgb(

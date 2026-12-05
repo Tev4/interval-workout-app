@@ -41,12 +41,14 @@ class PlayWorkoutActivity : AppCompatActivity() {
     private var basePadding: IntArray = intArrayOf(0, 0, 0, 0)
     private var nextStepsKey: Int = Int.MIN_VALUE
 
+    private var renderKey: Long = Long.MIN_VALUE
+
     private val ticker = object : Runnable {
         override fun run() {
             viewModel.tick(SystemClock.elapsedRealtime())
-            render()
-            if (viewModel.isRunning) {
-                binding.root.postDelayed(this, TICK_INTERVAL_MS)
+            renderFrame()
+            if (viewModel.isRunning && !viewModel.isPaused) {
+                binding.root.postDelayed(this, FRAME_INTERVAL_MS)
             }
         }
     }
@@ -97,30 +99,29 @@ class PlayWorkoutActivity : AppCompatActivity() {
         binding.closeButton.setOnClickListener { finish() }
         binding.pauseButton.setOnClickListener {
             viewModel.togglePause()
-            render()
+            renderFrame()
             startTicker()
         }
         binding.skipButton.setOnClickListener {
             viewModel.skip()
             startTicker()
-            render()
+            renderFrame()
         }
         binding.previousButton.setOnClickListener {
             viewModel.previous()
             startTicker()
-            render()
+            renderFrame()
         }
 
-        render()
+        renderFrame()
     }
 
     override fun onResume() {
         super.onResume()
         // Keeps the screen awake while the workout screen is in the foreground.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        viewModel.resync(SystemClock.elapsedRealtime())
         startTicker()
-        render()
+        renderFrame()
     }
 
     override fun onPause() {
@@ -131,9 +132,25 @@ class PlayWorkoutActivity : AppCompatActivity() {
 
     private fun startTicker() {
         binding.root.removeCallbacks(ticker)
-        if (viewModel.isRunning) {
-            binding.root.postDelayed(ticker, TICK_INTERVAL_MS)
+        // Re-anchor the clock here: the ticker is stopped while paused, so the
+        // first tick after a resume must not bill the time spent paused.
+        viewModel.resync(SystemClock.elapsedRealtime())
+        if (viewModel.isRunning && !viewModel.isPaused) {
+            binding.root.postDelayed(ticker, FRAME_INTERVAL_MS)
         }
+    }
+
+    /**
+     * Repaints the countdown ring on every frame; the rest of the screen only
+     * changes when the step, pause state or whole second changes.
+     */
+    private fun renderFrame() {
+        val key = viewModel.stateKey()
+        if (key != renderKey) {
+            renderKey = key
+            render()
+        }
+        binding.ringView.setProgress(viewModel.stepFraction())
     }
 
     private fun render() {
@@ -185,12 +202,7 @@ class PlayWorkoutActivity : AppCompatActivity() {
             if (paused) Palette.pausedTrack else Palette.track(type),
             if (paused) Palette.pausedDisc else Palette.disc(type)
         )
-        val fraction = when {
-            finished || interval == null -> 1f
-            state.stepDurationSeconds <= 0 -> 0f
-            else -> state.stepRemainingSeconds.toFloat() / state.stepDurationSeconds
-        }
-        binding.ringView.setProgress(fraction)
+        binding.ringView.setProgress(viewModel.stepFraction())
         binding.ringView.alpha = if (paused) 0.75f else 1f
 
         binding.pauseButton.background = Shapes.circleGradient(lightFrom, lightTo)
@@ -370,7 +382,7 @@ class PlayWorkoutActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_WORKOUT_ID = "com.example.intervalworkoutapp.extra.WORKOUT_ID"
-        private const val TICK_INTERVAL_MS = 200L
+        private const val FRAME_INTERVAL_MS = 16L
         private const val NEXT_TEXT_SIZE_SP = 20f
         private const val NEXT_SIDE_DP = 76
         private const val NEXT_ROW_GAP_DP = 6

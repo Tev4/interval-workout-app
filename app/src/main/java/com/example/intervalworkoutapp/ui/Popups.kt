@@ -62,6 +62,60 @@ object Popups {
         return popup
     }
 
+    /**
+     * Opens [content] under the bottom-right corner of [card], flipped above it when there is
+     * no room below. Used by the card and step menus.
+     */
+    fun showAtCardBottomRight(
+        card: View,
+        content: View,
+        widthDp: Int,
+        dim: Boolean = false,
+        onDismiss: (() -> Unit)? = null
+    ): PopupWindow {
+        val context = card.context
+        val widthPx = dp(context, widthDp)
+        content.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val heightPx = content.measuredHeight
+        val location = IntArray(2)
+        card.getLocationOnScreen(location)
+        val metrics = context.resources.displayMetrics
+        val gap = dp(context, 6)
+        val margin = dp(context, 8)
+
+        var x = location[0] + card.width - widthPx
+        var y = location[1] + card.height + gap
+        if (y + heightPx > metrics.heightPixels - margin) {
+            val above = location[1] - gap - heightPx
+            y = if (above >= margin) above else margin
+        }
+        x = x.coerceIn(margin, (metrics.widthPixels - widthPx - margin).coerceAtLeast(margin))
+        y = y.coerceIn(margin, (metrics.heightPixels - heightPx - margin).coerceAtLeast(margin))
+
+        val popup = PopupWindow(content, widthPx, heightPx, true)
+        popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        popup.isOutsideTouchable = true
+        popup.elevation = dp(context, 12).toFloat()
+
+        val activity = context.findActivity()
+        if (dim && activity != null) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            activity.window.setDimAmount(0.45f)
+        }
+        popup.setOnDismissListener {
+            if (dim && activity != null) {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            }
+            onDismiss?.invoke()
+        }
+
+        popup.showAtLocation(card.rootView, Gravity.NO_GRAVITY, x, y)
+        return popup
+    }
+
     fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).roundToInt()
 

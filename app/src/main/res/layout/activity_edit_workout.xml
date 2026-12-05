@@ -87,6 +87,7 @@
         </LinearLayout>
 
         <View
+            android:id="@+id/headerDivider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="@color/border" />
@@ -100,14 +101,21 @@
             android:paddingEnd="16dp"
             android:paddingBottom="16dp">
 
+        <FrameLayout
+            android:id="@+id/intervalListWrap"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
             <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/intervalList"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:overScrollMode="never"
-                android:paddingBottom="96dp"
-                tools:listitem="@layout/item_interval" />
+            android:id="@+id/intervalList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingBottom="96dp"
+            tools:listitem="@layout/item_interval" />
+        </FrameLayout>
+
 
             <LinearLayout
                 android:id="@+id/emptyState"
@@ -129,6 +137,7 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/emptyBody"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -161,6 +170,7 @@
         </FrameLayout>
 
         <View
+            android:id="@+id/footerDivider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="@color/border" />
@@ -202,6 +212,15 @@
         android:visibility="gone" />
 
     <FrameLayout
+        android:id="@+id/swatchLift"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:clickable="true"
+        android:contentDescription="@string/colour"
+        android:focusable="true"
+        android:visibility="gone" />
+
+    <FrameLayout
         android:id="@+id/addStepOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -237,6 +256,7 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/pillPrepare"
                     android:layout_width="wrap_content"
                     android:layout_height="38dp"
                     android:background="@drawable/bg_add_pill"
@@ -250,7 +270,8 @@
                     android:layout_width="56dp"
                     android:layout_height="56dp"
                     android:layout_marginStart="8dp"
-                    android:background="@color/type_prepare"
+                    android:background="@drawable/bg_add_type_button"
+                    android:backgroundTint="@color/type_prepare"
                     android:elevation="4dp">
 
                     <ImageView
@@ -274,6 +295,7 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/pillWork"
                     android:layout_width="wrap_content"
                     android:layout_height="38dp"
                     android:background="@drawable/bg_add_pill"
@@ -287,7 +309,8 @@
                     android:layout_width="56dp"
                     android:layout_height="56dp"
                     android:layout_marginStart="8dp"
-                    android:background="@color/type_work"
+                    android:background="@drawable/bg_add_type_button"
+                    android:backgroundTint="@color/type_work"
                     android:elevation="4dp">
 
                     <ImageView
@@ -311,6 +334,7 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/pillRest"
                     android:layout_width="wrap_content"
                     android:layout_height="38dp"
                     android:background="@drawable/bg_add_pill"
@@ -324,7 +348,8 @@
                     android:layout_width="56dp"
                     android:layout_height="56dp"
                     android:layout_marginStart="8dp"
-                    android:background="@color/type_rest"
+                    android:background="@drawable/bg_add_type_button"
+                    android:backgroundTint="@color/type_rest"
                     android:elevation="4dp">
 
                     <ImageView
@@ -348,6 +373,7 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/pillWorkRest"
                     android:layout_width="wrap_content"
                     android:layout_height="38dp"
                     android:background="@drawable/bg_add_pill"

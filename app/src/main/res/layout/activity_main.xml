@@ -18,17 +18,24 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
+    <FrameLayout
+        android:id="@+id/workoutListWrap"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
         <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/workoutList"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingStart="16dp"
-            android:paddingTop="16dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="96dp"
-            tools:listitem="@layout/item_workout" />
+        android:id="@+id/workoutList"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingStart="16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="96dp"
+        tools:listitem="@layout/item_workout" />
+    </FrameLayout>
+
 
         <LinearLayout
             android:id="@+id/emptyState"
@@ -71,7 +78,7 @@
             android:layout_height="56dp"
             android:layout_gravity="bottom|end"
             android:layout_margin="16dp"
-            android:background="@drawable/bg_add_fab"
+            android:background="@drawable/bg_home_fab"
             android:clickable="true"
             android:contentDescription="@string/new_workout"
             android:elevation="8dp"
@@ -82,8 +89,8 @@
                 android:layout_height="28dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_add"
-                android:tint="@color/on_add" />
+                                    android:src="@drawable/ic_add"
+                    android:tint="@color/home_fab_ink" />
         </FrameLayout>
     </FrameLayout>
 </FrameLayout>

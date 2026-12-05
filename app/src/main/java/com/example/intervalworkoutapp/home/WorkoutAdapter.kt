@@ -12,11 +12,20 @@ import com.example.intervalworkoutapp.ui.Shapes
 import com.example.intervalworkoutapp.util.TimeFormat
 
 class WorkoutAdapter(
+    private val onOpen: (Workout) -> Unit,
     private val onPlay: (Workout) -> Unit,
-    private val onMenu: (Workout, View) -> Unit
+    private val onMenu: (Workout, View, Int) -> Unit
 ) : RecyclerView.Adapter<WorkoutAdapter.Holder>() {
 
     private val items = mutableListOf<Workout>()
+    private var dimmedId: String? = null
+
+    /** Fades every card except [workoutId]; pass null to restore all cards. */
+    fun dimAllExcept(workoutId: String?) {
+        if (dimmedId == workoutId) return
+        dimmedId = workoutId
+        notifyDataSetChanged()
+    }
 
     fun submit(workouts: List<Workout>) {
         items.clear()
@@ -57,13 +66,20 @@ class WorkoutAdapter(
                 workout.intervals.size
             )
 
-            binding.root.setOnClickListener { onPlay(workout) }
+            binding.root.alpha =
+                if (dimmedId == null || workout.id == dimmedId) 1f else DIM_ALPHA
+
+            binding.root.setOnClickListener { onOpen(workout) }
             binding.root.setOnLongClickListener {
-                onMenu(workout, binding.moreButton)
+                onMenu(workout, binding.root, cardColor)
                 true
             }
             binding.playButton.setOnClickListener { onPlay(workout) }
-            binding.moreButton.setOnClickListener { onMenu(workout, it) }
+            binding.moreButton.setOnClickListener { onMenu(workout, binding.root, cardColor) }
         }
+    }
+
+    companion object {
+        private const val DIM_ALPHA = 0.72f
     }
 }
