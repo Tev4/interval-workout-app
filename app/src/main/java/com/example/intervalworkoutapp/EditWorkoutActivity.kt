@@ -2,19 +2,26 @@ package com.example.intervalworkoutapp
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.widget.CheckBox
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -35,9 +42,15 @@ import com.example.intervalworkoutapp.edit.IntervalAdapter
 import com.example.intervalworkoutapp.model.Interval
 import com.example.intervalworkoutapp.model.IntervalType
 import com.example.intervalworkoutapp.model.Workout
+import androidx.core.content.ContextCompat
+import com.example.intervalworkoutapp.ui.Blur
+import com.example.intervalworkoutapp.ui.CardFade
+import com.example.intervalworkoutapp.ui.CardLift
+import com.example.intervalworkoutapp.ui.ConfirmDialog
 import com.example.intervalworkoutapp.ui.Palette
-import com.example.intervalworkoutapp.ui.RubberBandOverScroll
 import com.example.intervalworkoutapp.ui.Popups
+import com.example.intervalworkoutapp.ui.RotationFade
+import com.example.intervalworkoutapp.ui.RubberBandOverScroll
 import com.example.intervalworkoutapp.ui.Shapes
 import com.example.intervalworkoutapp.ui.addGridSpacing
 import com.example.intervalworkoutapp.util.TimeFormat
@@ -49,11 +62,16 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     private lateinit var touchHelper: ItemTouchHelper
 
     private var workout: Workout? = null
+    /** The workout as it was opened, so backing out can tell whether anything changed. */
+    private var original: Workout? = null
     private var accent = 0
     private var suppressNameCallback = false
 
     private var sheetPopup: PopupWindow? = null
     private var pickerPopup: PopupWindow? = null
+    /** The name suggestions under the sheet's name field, and the card they are drawn in. */
+    private var namePopup: PopupWindow? = null
+    private var namePopupCard: LinearLayout? = null
     /** Centre of the + button, remembered while it is hidden by the add-step overlay. */
     private var addButtonCenter = PointF()
     private val addButtonRect = Rect()
@@ -69,7 +87,9 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         binding = ActivityEditWorkoutBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (savedInstanceState != null) RotationFade.fadeIn(this) else RotationFade.discard()
 
+        val saveRowBaseTop = binding.saveRow.paddingTop
         val saveRowBasePadding = binding.saveRow.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -81,19 +101,22 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 binding.content.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                 binding.saveRow.setPadding(
                     binding.saveRow.paddingLeft,
-                    binding.saveRow.paddingTop,
+                    saveRowBaseTop,
                     binding.saveRow.paddingRight,
                     saveRowBasePadding
                 )
             } else {
                 // The footer paints behind the navigation bar so the surface reaches the screen edge.
                 binding.content.setPadding(bars.left, bars.top, bars.right, 0)
-                // Only the navigation-bar inset sits under the Save button, keeping it close to the bar.
-                val saveBottom = bars.bottom
-                if (binding.saveRow.paddingBottom != saveBottom) {
+                // Save lands exactly where the home screen's + button sits: the navigation bar's
+                // inset plus the footer gap, with the same gap above it.
+                val saveBottom = bars.bottom + saveRowBasePadding
+                if (binding.saveRow.paddingTop != saveRowBaseTop ||
+                    binding.saveRow.paddingBottom != saveBottom
+                ) {
                     binding.saveRow.setPadding(
                         binding.saveRow.paddingLeft,
-                        binding.saveRow.paddingTop,
+                        saveRowBaseTop,
                         binding.saveRow.paddingRight,
                         saveBottom
                     )
@@ -102,8 +125,14 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             insets
         }
 
-        val loaded = intent.getStringExtra(EXTRA_WORKOUT_ID)
-            ?.let { WorkoutRepository.find(this, it) }
+        val newName = intent.getStringExtra(EXTRA_NEW_NAME)
+        val loaded = if (newName != null) {
+            // A new workout lives only in this screen until Save, so backing out leaves no record.
+            newWorkout(newName, intent.getStringExtra(EXTRA_NEW_COLOR).orEmpty())
+        } else {
+            intent.getStringExtra(EXTRA_WORKOUT_ID)
+                ?.let { WorkoutRepository.find(this, it) }
+        }
         if (loaded == null) {
             finish()
             return
@@ -115,9 +144,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             loaded.color
         }
         workout = loaded.copy(color = color)
-        if (color != loaded.color) {
-            WorkoutRepository.update(this, workout!!)
-        }
+        original = loaded.copy(color = color)
         accent = Palette.colorOf(color)
         loaded.intervals.forEach { lastDurations[it.type] = it.durationSeconds }
         lastDurations.putIfAbsent(IntervalType.WORKOUT, Interval.DEFAULT_DURATION_SECONDS)
@@ -132,10 +159,11 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         if (landscape) addGridSpacing(binding.intervalList, 8)
         binding.intervalList.adapter = adapter
         RubberBandOverScroll.attach(binding.intervalList)
+        CardFade.attach(binding.intervalList)
         binding.intervalList.itemAnimator = null
         setUpDragAndDrop()
 
-        binding.backButton.setOnClickListener { saveAndFinish() }
+        binding.backButton.setOnClickListener { confirmDiscard() }
         binding.saveButton.setOnClickListener { saveAndFinish() }
         binding.addIntervalButton.setOnClickListener { openAddStepMenu() }
         binding.addStepScrim.setOnClickListener { closeAddStepMenu() }
@@ -169,9 +197,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             val current = workout ?: return@doAfterTextChanged
             val name = text?.toString().orEmpty()
             if (name == current.name) return@doAfterTextChanged
-            val updated = current.copy(name = name)
-            workout = updated
-            WorkoutRepository.update(this, updated)
+            workout = current.copy(name = name)
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -179,7 +205,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 if (binding.addStepOverlay.isVisible) {
                     closeAddStepMenu()
                 } else {
-                    saveAndFinish()
+                    confirmDiscard()
                 }
             }
         })
@@ -207,47 +233,65 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             TimeFormat.clock(current.totalSeconds)
         )
         binding.swatchButton.background = Shapes.rounded(accent, 11f, 2f, Palette.outline(accent))
-        binding.saveButton.background = Shapes.rounded(accent, 16f)
+        binding.saveButton.setBackgroundResource(R.drawable.bg_save)
+        binding.saveButton.setTextColor(Palette.addInk)
 
         adapter.submit(current.intervals)
         binding.emptyState.isVisible = current.intervals.isEmpty()
+        binding.intervalList.post { CardFade.update(binding.intervalList) }
     }
 
-    /** Header, footer and page background are shades of the workout's swatch (design: #482139/#241019 on #8E3D68). */
+    /** Graphite chrome: the workout's colour lives in its cards, not in the screen frame. */
     private fun applyEditTheme() {
-        val surface = Palette.darken(accent, 0.5f)
-        val border = Palette.darken(accent, 0.25f)
-        val background = Palette.darken(accent, 0.75f)
-        binding.root.setBackgroundColor(background)
-        // Dim behind overlays with the workout's own background (design: #241019B3).
-        binding.editScrim.setBackgroundColor(Palette.withAlpha(background, 0xB3))
-        binding.statusBarScrim.setBackgroundColor(surface)
-        binding.saveRow.setBackgroundColor(surface)
-        binding.root.findViewById<View>(R.id.appbar)?.setBackgroundColor(surface)
-        binding.root.findViewById<View>(R.id.headerDivider)?.setBackgroundColor(border)
-        binding.root.findViewById<View>(R.id.footerDivider)?.setBackgroundColor(border)
-        // Muted text on themed surfaces uses the design's muted tint, derived from the workout colour.
-        val muted = Palette.muted(accent)
-        binding.metaText.setTextColor(muted)
-        binding.nameField.setHintTextColor(Palette.withAlpha(muted, 0x80))
-        binding.root.findViewById<TextView>(R.id.emptyBody)?.setTextColor(muted)
-        binding.addStepScrim.setBackgroundColor(Palette.withAlpha(background, 0xB3))
+        binding.root.setBackgroundColor(Palette.editBackground)
+        binding.editScrim.setBackgroundColor(Palette.withAlpha(Palette.editBackground, 0xB3))
+        binding.statusBarScrim.setBackgroundColor(Palette.editSurface)
+        binding.saveRow.setBackgroundColor(Palette.editSurface)
+        binding.root.findViewById<View>(R.id.appbar)?.setBackgroundColor(Palette.editSurface)
+        binding.root.findViewById<View>(R.id.headerDivider)?.setBackgroundColor(Palette.editHairline)
+        binding.root.findViewById<View>(R.id.footerDivider)?.setBackgroundColor(Palette.editHairline)
+        binding.metaText.setTextColor(Palette.editMuted)
+        binding.nameField.setHintTextColor(Palette.withAlpha(Palette.editMuted, 0x80))
+        binding.root.findViewById<TextView>(R.id.emptyBody)?.setTextColor(Palette.editMuted)
+        binding.addStepScrim.setBackgroundColor(Palette.withAlpha(Palette.editBackground, 0xB3))
         listOf(R.id.pillPrepare, R.id.pillWork, R.id.pillRest, R.id.pillWorkRest).forEach { id ->
             binding.root.findViewById<View>(id)?.background =
-                Shapes.rounded(Palette.darken(accent, 0.58f), 19f, 1f, border)
+                Shapes.rounded(Palette.editSurface, 19f, 1f, Palette.editHairline)
         }
-        val fabGradient = Palette.playGradient(accent)
-        binding.addIntervalButton.background = Shapes.circleGradient(
-            fabGradient[0],
-            fabGradient[1]
-        )
+        binding.addIntervalButton.background =
+            Shapes.circleGradient(Palette.addStart, Palette.addEnd)
         (binding.addIntervalButton.getChildAt(0) as? ImageView)
-            ?.setColorFilter(Palette.playInk(accent))
+            ?.setColorFilter(Palette.addInk)
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            binding.nameField.background = Shapes.rounded(Palette.darken(accent, 0.7f), 10f, 1f, border)
-            binding.root.findViewById<ImageView>(R.id.backButton)?.setColorFilter(muted)
+            binding.nameField.background =
+                Shapes.rounded(0xFF141A20.toInt(), 10f, 1f, Palette.editHairline)
+            binding.root.findViewById<ImageView>(R.id.backButton)
+                ?.setColorFilter(Palette.editMuted)
         }
     }
+
+    /** The list ends where the footer begins; popups must not grow over the footer. */
+    private fun listBottomLimit(): Int {
+        val location = IntArray(2)
+        binding.intervalList.getLocationOnScreen(location)
+        return location[1] + binding.intervalList.height
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        RotationFade.capture(this)
+    }
+
+    /** The template every new workout starts from: prepare, work, rest. */
+    private fun newWorkout(name: String, color: String): Workout = Workout(
+        name = name,
+        color = color,
+        intervals = listOf(
+            Interval(type = IntervalType.PREPARE, durationSeconds = NEW_PREPARE_SECONDS),
+            Interval(type = IntervalType.WORKOUT, durationSeconds = NEW_WORK_SECONDS),
+            Interval(type = IntervalType.REST, durationSeconds = NEW_REST_SECONDS)
+        )
+    )
 
     private fun updateMeta() {
         val current = workout ?: return
@@ -263,7 +307,6 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         val updated = transform(current)
         if (updated == current) return
         workout = updated
-        WorkoutRepository.update(this, updated)
         render()
     }
 
@@ -274,9 +317,12 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     private fun addStep(type: IntervalType, at: Int? = null, grow: Boolean = false) {
         val current = workout ?: return
         val position = at ?: current.intervals.size
+        // A new step starts with the values of the step before it: same name and duration.
+        val previous = current.intervals.getOrNull(position - 1)
         val step = Interval(
             type = type,
-            durationSeconds = Interval.DEFAULT_DURATION_SECONDS
+            durationSeconds = previous?.durationSeconds ?: Interval.DEFAULT_DURATION_SECONDS,
+            description = previous?.description.orEmpty()
         )
         if (grow) adapter.growFrom(addButtonCenter, step.id)
         update { it.insertInterval(position, step) }
@@ -328,81 +374,240 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         val interval = current.intervals.getOrNull(index) ?: return
 
         val view = layoutInflater.inflate(R.layout.popup_edit_step, null)
-        view.background = Shapes.rounded(
-            Palette.darken(accent, 0.58f),
-            18f,
-            1f,
-            Palette.darken(accent, 0.25f)
-        )
-        val muted = Palette.muted(accent)
-        view.findViewById<TextView>(R.id.sheetNameLabel).setTextColor(muted)
-        view.findViewById<TextView>(R.id.sheetTypeLabel).setTextColor(muted)
+        val nameLabel = view.findViewById<TextView>(R.id.sheetNameLabel)
+        val typeLabel = view.findViewById<TextView>(R.id.sheetTypeLabel)
         val nameField = view.findViewById<EditText>(R.id.sheetName)
-        nameField.setText(interval.description)
-        nameField.setHintTextColor(Palette.withAlpha(muted, 0x80))
-        nameField.background = Shapes.rounded(
-            Palette.darken(accent, 0.70f),
-            12f,
-            1.5f,
-            Palette.outline(accent)
-        )
+        val typeButton = view.findViewById<View>(R.id.sheetTypeButton)
+        val typeIcon = view.findViewById<ImageView>(R.id.sheetTypeIcon)
+        val typeText = view.findViewById<TextView>(R.id.sheetTypeText)
+        val chevron = view.findViewById<ImageView>(R.id.sheetTypeChevron)
 
         var selected = interval.type
-        val options = listOf(
-            Triple(R.id.sheetTypePrepare, IntervalType.PREPARE, R.id.sheetCheckPrepare),
-            Triple(R.id.sheetTypeWork, IntervalType.WORKOUT, R.id.sheetCheckWork),
-            Triple(R.id.sheetTypeRest, IntervalType.REST, R.id.sheetCheckRest)
-        )
+        nameField.setText(interval.description)
 
-        fun paintOptions() {
-            options.forEach { (rowId, type, checkId) ->
-                val row = view.findViewById<View>(rowId)
-                val selectedRow = type == selected
-                row.background = Shapes.rounded(
-                    Palette.darken(accent, 0.75f),
-                    12f,
-                    if (selectedRow) 1.5f else 1f,
-                    if (selectedRow) accent else Palette.outline(accent)
-                )
-                val label = (row as ViewGroup).getChildAt(1) as TextView
-                label.setTextColor(if (selectedRow) Color.WHITE else Palette.text(type))
-                view.findViewById<View>(checkId).isVisible = selectedRow
-                row.setOnClickListener {
-                    selected = type
-                    paintOptions()
+        // Fixed once the field is shown: typing rebuilds the rows inside the same card.
+        nameField.doAfterTextChanged { refreshNameSuggestions(nameField) }
+        nameField.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) refreshNameSuggestions(nameField) else hideNameSuggestions()
+        }
+
+        fun paint() {
+            val card = Palette.base(selected)
+            view.background = Shapes.rounded(card, 16f, 1f, Palette.stroke(selected))
+            nameField.background = Shapes.rounded(
+                Palette.darken(card, 0.30f),
+                12f,
+                1.5f,
+                Palette.stroke(selected)
+            )
+            // An emptied name falls back to the step's type, so show that as the placeholder.
+            nameField.hint = getString(selected.labelRes)
+            nameField.setHintTextColor(Palette.withAlpha(Palette.lighten(card, 0.55f), 0x99))
+            val labelColor = Palette.lighten(card, 0.55f)
+            nameLabel.setTextColor(labelColor)
+            typeLabel.setTextColor(labelColor)
+            typeButton.background = Shapes.rounded(card, 12f, 1f, Palette.stroke(selected))
+            typeIcon.setImageResource(selected.iconRes)
+            typeIcon.setColorFilter(Color.WHITE)
+            typeText.text = getString(selected.labelRes)
+            typeText.setTextColor(Color.WHITE)
+            chevron.setColorFilter(Color.WHITE)
+        }
+        paint()
+
+        fun commit() {
+            val name = nameField.text?.toString()?.trim().orEmpty()
+            update { workout ->
+                workout.withInterval(index) { step ->
+                    step.copy(description = name, type = selected)
                 }
             }
         }
-        paintOptions()
 
-        view.findViewById<View>(R.id.sheetCancel).apply {
-            background = Shapes.rounded(Color.TRANSPARENT, 16f, 1f, Palette.outline(accent))
-            setOnClickListener { sheetPopup?.dismiss() }
+        typeButton.setOnClickListener {
+            showTypeDropdown(typeButton, selected) { type ->
+                selected = type
+                paint()
+                commit()
+            }
         }
-        view.findViewById<View>(R.id.sheetDone).apply {
-            background = Shapes.rounded(accent, 16f)
-            setOnClickListener {
+        nameField.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
                 sheetPopup?.dismiss()
-                val name = nameField.text?.toString()?.trim().orEmpty()
-                update { workout ->
-                    workout.withInterval(index) { step ->
-                        step.copy(description = name, type = selected)
-                    }
-                }
+                true
+            } else {
+                false
             }
         }
 
-        // Header and footer stay lit; only the other steps in the list fade back.
-        adapter.dimAllExcept(index)
-        sheetPopup = Popups.show(
-            anchor = anchor,
-            content = view,
-            widthDp = 350,
-            gravity = Gravity.START
+        // The sheet sits on the card it edits; the scrim dims the blurred list once.
+        CardLift.show(binding.root, binding.content, anchor, ContextCompat.getColor(this, R.color.scrim))
+        sheetPopup = Popups.showBelow(
+            anchor,
+            view,
+            anchor.width,
+            bottomLimitPx = listBottomLimit()
         ) {
+            // The sheet edits a step as it is typed; closing it keeps the new name.
+            hideNameSuggestions()
+            commit()
             sheetPopup = null
-            adapter.dimAllExcept(null)
+            CardLift.hide(binding.root, binding.content)
         }
+        commit()
+    }
+
+    /**
+     * Names already used by the workout's steps, minus the type labels (Prepare/Work/Rest),
+     * drawn as a list under the name field while it is being edited. Typing narrows the list.
+     */
+    private fun refreshNameSuggestions(anchor: EditText) {
+        val current = workout ?: return
+        val query = anchor.text?.toString()?.trim().orEmpty()
+        val typeNames = IntervalType.entries
+            .map { getString(it.labelRes).lowercase() }
+            .toHashSet()
+        val names = current.intervals
+            .map { it.description.trim() }
+            .filter { it.isNotEmpty() && it.lowercase() !in typeNames }
+            .distinct()
+            .filter { query.isEmpty() || it.contains(query, ignoreCase = true) }
+
+        if (names.isEmpty()) {
+            hideNameSuggestions()
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        val card = namePopupCard ?: LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = Shapes.rounded(0xFF16191D.toInt(), 14f, 1f, Palette.editHairline)
+        }.also { namePopupCard = it }
+
+        card.removeAllViews()
+        names.take(MAX_NAME_SUGGESTIONS).forEachIndexed { index, name ->
+            card.addView(TextView(this).apply {
+                text = name
+                setTextColor(0xFFFAFCFD.toInt())
+                setTextSize(15f)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(12), 0)
+                isClickable = true
+                background = Shapes.rounded(0xFF232A31.toInt(), 9f)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(40)
+                ).apply { topMargin = if (index == 0) 0 else dp(2) }
+                setOnClickListener {
+                    anchor.setText(name)
+                    anchor.setSelection(name.length)
+                    hideNameSuggestions()
+                }
+            })
+        }
+
+        val widthPx = anchor.width
+        card.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val heightPx = card.measuredHeight
+        val location = IntArray(2)
+        anchor.getLocationOnScreen(location)
+        val metrics = resources.displayMetrics
+        val gap = dp(4)
+        // Keep the list above the keyboard, which is open while the name is typed.
+        val ime = ViewCompat.getRootWindowInsets(binding.root)
+            ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        val bottomLimit = metrics.heightPixels - ime - dp(8)
+        var y = location[1] + anchor.height + gap
+        if (y + heightPx > bottomLimit) {
+            val above = location[1] - gap - heightPx
+            y = if (above >= 0) above else (bottomLimit - heightPx).coerceAtLeast(0)
+        }
+        val x = location[0].coerceIn(0, (metrics.widthPixels - widthPx).coerceAtLeast(0))
+
+        val popup = namePopup
+        if (popup == null) {
+            namePopup = PopupWindow(card, widthPx, heightPx, false).apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                // Does not take focus, so the field keeps it and the keyboard stays open.
+                inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+                elevation = dp(12).toFloat()
+                showAtLocation(this@EditWorkoutActivity.window.decorView, Gravity.NO_GRAVITY, x, y)
+            }
+        } else {
+            popup.update(x, y, widthPx, heightPx)
+        }
+    }
+
+    private fun hideNameSuggestions() {
+        namePopup?.dismiss()
+        namePopup = null
+        namePopupCard = null
+    }
+
+    /** A small picker under the type button; each row is painted in its own step-type colour. */
+    private fun showTypeDropdown(
+        anchor: View,
+        selected: IntervalType,
+        onPick: (IntervalType) -> Unit
+    ) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = Shapes.rounded(0xFF16191D.toInt(), 14f, 1f, Palette.editHairline)
+        }
+        var popup: PopupWindow? = null
+        IntervalType.entries.forEachIndexed { index, type ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), 0, dp(14), 0)
+                // Every option keeps its full type colour; the selected one is marked by
+                // a brighter, thicker edge rather than by dimming the others.
+                background = Shapes.rounded(
+                    Palette.base(type),
+                    10f,
+                    if (type == selected) 2f else 1f,
+                    if (type == selected) 0xFFFAFCFD.toInt() else Palette.stroke(type)
+                )
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(46)
+                ).apply { topMargin = if (index == 0) 0 else dp(6) }
+            }
+            row.addView(ImageView(this).apply {
+                setImageResource(type.iconRes)
+                setColorFilter(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+            })
+            row.addView(TextView(this).apply {
+                text = getString(type.labelRes)
+                setTextColor(Color.WHITE)
+                setTextSize(15f)
+                setPadding(dp(10), 0, 0, 0)
+            })
+            row.setOnClickListener {
+                popup?.dismiss()
+                onPick(type)
+            }
+            card.addView(row)
+        }
+        popup = Popups.showBelow(
+            anchor,
+            card,
+            maxOf(anchor.width, dp(136)),
+            gapDp = 6,
+            bottomLimitPx = listBottomLimit()
+        )
     }
 
     private fun showStepMenu(index: Int, anchor: View) {
@@ -412,11 +617,12 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         val view = layoutInflater.inflate(R.layout.popup_step_menu, null)
         view.background = Shapes.rounded(Palette.base(type), 14f, 1f, Palette.stroke(type))
-        val tint = Color.parseColor("#FBE9F1")
+        val tint = Color.WHITE
         (view as ViewGroup).let { group ->
             for (childIndex in 0 until group.childCount) {
                 val row = group.getChildAt(childIndex) as ViewGroup
                 (row.getChildAt(0) as? ImageView)?.setColorFilter(tint)
+                (row.getChildAt(1) as? TextView)?.setTextColor(tint)
             }
         }
 
@@ -431,28 +637,112 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         }
         view.findViewById<View>(R.id.menuDuplicate).setOnClickListener {
             popup?.dismiss()
-            update { it.insertInterval(index + 1, interval.copyWithNewId()) }
+            showDuplicateValues(index, anchor)
         }
         view.findViewById<View>(R.id.menuDelete).setOnClickListener {
             popup?.dismiss()
             update { it.removeInterval(index) }
         }
 
-        adapter.dimAllExcept(index)
-        popup = Popups.showAtCardBottomRight(anchor, view, 236) {
-            adapter.dimAllExcept(null)
+        CardLift.show(binding.root, binding.content, anchor, ContextCompat.getColor(this, R.color.scrim))
+        popup = Popups.showAtCardBottomRight(anchor, view, 236, listBottomLimit()) {
+            CardLift.hide(binding.root, binding.content)
+        }
+    }
+
+    /**
+     * "Duplicate values": copies the step's name and/or duration onto the other steps, either
+     * every step of the same type or every step in the workout.
+     */
+    private fun showDuplicateValues(index: Int, anchor: View) {
+        val current = workout ?: return
+        val interval = current.intervals.getOrNull(index) ?: return
+        val type = interval.type
+
+        val view = layoutInflater.inflate(R.layout.popup_duplicate_values, null)
+        view.background = Shapes.rounded(Palette.base(type), 16f, 1f, Palette.stroke(type))
+        view.findViewById<TextView>(R.id.dupTitle).setTextColor(Color.WHITE)
+
+        val nameBox = view.findViewById<CheckBox>(R.id.dupName)
+        val durationBox = view.findViewById<CheckBox>(R.id.dupDuration)
+        val scope = view.findViewById<RadioGroup>(R.id.dupScope)
+        val sameType = view.findViewById<RadioButton>(R.id.dupSameType)
+        val apply = view.findViewById<TextView>(R.id.dupApply)
+
+        val tint = ColorStateList.valueOf(Palette.text(type))
+        listOf<CompoundButton>(nameBox, durationBox, sameType, view.findViewById(R.id.dupAll))
+            .forEach { option ->
+                option.buttonTintList = tint
+                option.setTextColor(Color.WHITE)
+            }
+        nameBox.isChecked = true
+        durationBox.isChecked = true
+        sameType.isChecked = true
+
+        fun refreshApply() {
+            val any = nameBox.isChecked || durationBox.isChecked
+            apply.isEnabled = any
+            apply.alpha = if (any) 1f else 0.4f
+        }
+        nameBox.setOnCheckedChangeListener { _, _ -> refreshApply() }
+        durationBox.setOnCheckedChangeListener { _, _ -> refreshApply() }
+        refreshApply()
+
+        CardLift.show(binding.root, binding.content, anchor, ContextCompat.getColor(this, R.color.scrim))
+        var popup: PopupWindow? = null
+        apply.setOnClickListener {
+            popup?.dismiss()
+            duplicateValuesInto(
+                index = index,
+                includeName = nameBox.isChecked,
+                includeDuration = durationBox.isChecked,
+                sameTypeOnly = scope.checkedRadioButtonId == R.id.dupSameType
+            )
+        }
+        view.findViewById<View>(R.id.dupCancel).setOnClickListener { popup?.dismiss() }
+        popup = Popups.showBelow(
+            anchor,
+            view,
+            anchor.width,
+            bottomLimitPx = listBottomLimit()
+        ) {
+            CardLift.hide(binding.root, binding.content)
+        }
+    }
+
+    private fun duplicateValuesInto(
+        index: Int,
+        includeName: Boolean,
+        includeDuration: Boolean,
+        sameTypeOnly: Boolean
+    ) {
+        val current = workout ?: return
+        val source = current.intervals.getOrNull(index) ?: return
+        if (!includeName && !includeDuration) return
+        update { workout ->
+            workout.copy(
+                intervals = workout.intervals.map { step ->
+                    when {
+                        step.id == source.id -> step
+                        sameTypeOnly && step.type != source.type -> step
+                        else -> step.copy(
+                            description = if (includeName) source.description else step.description,
+                            durationSeconds = if (includeDuration) {
+                                source.durationSeconds
+                            } else {
+                                step.durationSeconds
+                            }
+                        )
+                    }
+                }
+            )
         }
     }
 
     private fun showColorPicker() {
         val current = workout ?: return
         val view = layoutInflater.inflate(R.layout.popup_color_picker, null)
-        view.background = Shapes.rounded(
-            Palette.darken(accent, 0.58f),
-            16f,
-            1f,
-            Palette.darken(accent, 0.25f)
-        )
+        view.background = Shapes.rounded(0xFF16191D.toInt(), 16f, 1f, Palette.editHairline)
         val selectedColor = Palette.colorOf(current.color)
         val cellIds = intArrayOf(
             R.id.swatch0, R.id.swatch1, R.id.swatch2, R.id.swatch3,
@@ -484,6 +774,12 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         showSwatchLift()
         binding.editScrim.isVisible = true
+        binding.editScrim.alpha = 0f
+        Blur.level(binding.content, 0f)
+        Blur.ramp(binding.content, 0f, 1f) { t ->
+            binding.editScrim.alpha = t
+            Blur.level(binding.content, t)
+        }
         pickerPopup = Popups.show(
             anchor = binding.swatchButton,
             content = view,
@@ -491,8 +787,15 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             gravity = Gravity.END
         ) {
             pickerPopup = null
-            binding.editScrim.isVisible = false
             binding.swatchLift.isVisible = false
+            Blur.ramp(binding.content, 1f, 0f, onFrame = { t ->
+                binding.editScrim.alpha = t
+                Blur.level(binding.content, t)
+            }, onEnd = {
+                binding.editScrim.isVisible = false
+                binding.editScrim.alpha = 1f
+                Blur.clear(binding.content)
+            })
         }
     }
 
@@ -539,6 +842,13 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         )
         binding.addStepOverlay.isVisible = true
         binding.addIntervalButton.isVisible = false
+        binding.addStepMenu.alpha = 1f
+        binding.addStepScrim.alpha = 0f
+        Blur.level(binding.content, 0f)
+        Blur.ramp(binding.content, 0f, 1f) { t ->
+            binding.addStepScrim.alpha = t
+            Blur.level(binding.content, t)
+        }
         // Wait for the overlay's own layout pass: animating before it moves the pills again
         // mid-tween, which read as the animation playing twice.
         binding.addStepMenu.doOnPreDraw {
@@ -608,8 +918,17 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             pill.translationY = 0f
             pill.alpha = 1f
         }
-        binding.addStepOverlay.isVisible = false
         binding.addIntervalButton.isVisible = true
+        Blur.ramp(binding.content, 1f, 0f, onFrame = { t ->
+            binding.addStepScrim.alpha = t
+            binding.addStepMenu.alpha = t
+            Blur.level(binding.content, t)
+        }, onEnd = {
+            binding.addStepOverlay.isVisible = false
+            binding.addStepScrim.alpha = 1f
+            binding.addStepMenu.alpha = 1f
+            Blur.clear(binding.content)
+        })
     }
 
     // endregion
@@ -637,18 +956,26 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 if (updated === current) return false
                 workout = updated
                 adapter.move(from, to)
-                WorkoutRepository.update(this@EditWorkoutActivity, updated)
                 updateMeta()
                 return true
             }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
 
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+                    // While a card is dragged its finger must not turn into an overscroll pull.
+                    RubberBandOverScroll.hold(binding.intervalList)
+                }
+            }
+
             override fun clearView(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder
             ) {
                 super.clearView(recyclerView, viewHolder)
+                RubberBandOverScroll.release(binding.intervalList)
                 binding.intervalList.post { render() }
             }
         }
@@ -663,22 +990,52 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             finish()
             return
         }
-        val name = binding.nameField.text?.toString()?.trim().orEmpty()
-            .ifBlank { getString(R.string.new_workout_default) }
-        if (name != current.name) {
-            val updated = current.copy(name = name)
-            workout = updated
-            WorkoutRepository.update(this, updated)
-        }
+        val updated = current.copy(name = typedName())
+        workout = updated
+        WorkoutRepository.update(this, updated)
         finish()
     }
 
+    /** The back arrow never saves: it only leaves after the changes are discarded. */
+    private fun confirmDiscard() {
+        if (!hasUnsavedChanges()) {
+            finish()
+            return
+        }
+        ConfirmDialog.show(
+            context = this,
+            message = getString(R.string.unsaved_message),
+            confirmLabel = getString(R.string.discard),
+            cancelLabel = getString(R.string.keep_editing)
+        ) { finish() }
+    }
+
+    private fun hasUnsavedChanges(): Boolean {
+        val current = workout ?: return false
+        val base = original ?: return false
+        return current.intervals != base.intervals ||
+            current.color != base.color ||
+            typedName() != base.name.trim().ifBlank { getString(R.string.new_workout_default) }
+    }
+
+    private fun typedName(): String =
+        binding.nameField.text?.toString()?.trim().orEmpty()
+            .ifBlank { getString(R.string.new_workout_default) }
+
     companion object {
         private const val EXTRA_WORKOUT_ID = "com.example.intervalworkoutapp.extra.WORKOUT_ID"
-        private const val MIN_STEP_SECONDS = 15
-        private const val MAX_STEP_SECONDS = 3600
+        private const val EXTRA_NEW_NAME = "com.example.intervalworkoutapp.extra.NEW_NAME"
+        private const val EXTRA_NEW_COLOR = "com.example.intervalworkoutapp.extra.NEW_COLOR"
 
-        private const val SWATCH_SELECTED_STROKE = 0xFFFBE9F1.toInt()
+        private const val NEW_PREPARE_SECONDS = 10
+        private const val NEW_WORK_SECONDS = 30
+        private const val NEW_REST_SECONDS = 30
+        private const val MIN_STEP_SECONDS = 1
+        private const val MAX_STEP_SECONDS = 99 * 60 + 59
+
+        private const val SWATCH_SELECTED_STROKE = 0xFFFAFCFD.toInt()
+
+        private const val MAX_NAME_SUGGESTIONS = 6
 
         private const val OPTION_START_SCALE = 0.25f
         private const val OPTION_GROW_MS = 280L
@@ -687,5 +1044,11 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         fun intent(context: Context, workoutId: String): Intent =
             Intent(context, EditWorkoutActivity::class.java)
                 .putExtra(EXTRA_WORKOUT_ID, workoutId)
+
+        /** Opens the editor on a new workout that is only saved when the person taps Save. */
+        fun newWorkoutIntent(context: Context, name: String, color: String): Intent =
+            Intent(context, EditWorkoutActivity::class.java)
+                .putExtra(EXTRA_NEW_NAME, name)
+                .putExtra(EXTRA_NEW_COLOR, color)
     }
 }

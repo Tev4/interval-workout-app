@@ -1,6 +1,9 @@
 package com.example.intervalworkoutapp.edit
 
+import android.content.Context
 import android.content.res.ColorStateList
+import android.text.Editable
+import android.text.TextWatcher
 import android.content.res.Configuration
 import android.graphics.PointF
 import android.view.LayoutInflater
@@ -8,13 +11,17 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.example.intervalworkoutapp.databinding.ItemIntervalBinding
 import com.example.intervalworkoutapp.model.Interval
+import com.example.intervalworkoutapp.model.IntervalType
 import com.example.intervalworkoutapp.ui.Palette
 import com.example.intervalworkoutapp.ui.Shapes
 import com.example.intervalworkoutapp.util.TimeFormat
+import kotlin.math.roundToInt
 
 class IntervalAdapter(private val listener: Listener) :
     RecyclerView.Adapter<IntervalAdapter.Holder>() {
@@ -27,7 +34,6 @@ class IntervalAdapter(private val listener: Listener) :
     }
 
     private val items = mutableListOf<Interval>()
-    private var dimmedPosition: Int? = null
     private val growOrder = mutableListOf<String>()
     private var growOrigin: PointF? = null
 
@@ -39,13 +45,6 @@ class IntervalAdapter(private val listener: Listener) :
         growOrder.clear()
         growOrder.addAll(ids)
         growOrigin = PointF(origin.x, origin.y)
-    }
-
-    /** Fades every row except [position]; pass null to restore the list. */
-    fun dimAllExcept(position: Int?) {
-        if (dimmedPosition == position) return
-        dimmedPosition = position
-        notifyDataSetChanged()
     }
 
     fun submit(intervals: List<Interval>) {
@@ -74,11 +73,16 @@ class IntervalAdapter(private val listener: Listener) :
         view.scaleY = 1f
         view.translationX = 0f
         view.translationY = 0f
+        view.alpha = 1f
+        view.visibility = View.VISIBLE
         val item = items[position]
         holder.bind(item, position)
         val order = growOrder.indexOf(item.id)
         if (order >= 0) {
             growOrder.remove(item.id)
+            // Hidden before the row is drawn, so it cannot flash at its landing spot
+            // for a frame before the grow starts from the add button.
+            if (growOrigin != null) view.visibility = View.INVISIBLE
             grow(view, order)
         }
     }
@@ -87,7 +91,12 @@ class IntervalAdapter(private val listener: Listener) :
     private fun grow(view: View, order: Int) {
         val origin = growOrigin ?: return
         view.post {
-            if (view.parent == null || view.height == 0) return@post
+            if (view.parent == null) return@post
+            if (view.height == 0) {
+                view.alpha = 1f
+                view.visibility = View.VISIBLE
+                return@post
+            }
             val location = IntArray(2)
             view.getLocationOnScreen(location)
             view.pivotX = view.width.toFloat()
@@ -97,6 +106,7 @@ class IntervalAdapter(private val listener: Listener) :
             view.translationX = origin.x - (location[0] + view.width)
             view.translationY = origin.y - (location[1] + view.height)
             view.alpha = 0f
+            view.visibility = View.VISIBLE
             view.animate()
                 .scaleX(1f)
                 .scaleY(1f)
@@ -113,6 +123,46 @@ class IntervalAdapter(private val listener: Listener) :
     inner class Holder(private val binding: ItemIntervalBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
+        /** Digits typed so far, so each keypress shifts into minutes and seconds. */
+        private var typedDigits = ""
+        private var formatting = false
+
+        init {
+            // The number keypad has no colon, so the field keeps one as MM:SS while typing.
+            binding.durationText.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (formatting) return
+                    val field = binding.durationText
+                    if (!field.hasFocus()) return
+                    val inserted = s?.subSequence(start, start + count)?.toString().orEmpty()
+                        .filter { it.isDigit() }
+                    typedDigits = when {
+                        // A replacement, as when a tap has selected the whole time.
+                        count > 0 && before > 0 -> inserted.take(MAX_TYPED_DIGITS)
+                        count > 0 -> (typedDigits + inserted).take(MAX_TYPED_DIGITS)
+                        before > 0 -> typedDigits.dropLast(before)
+                        else -> typedDigits
+                    }
+                }
+
+                override fun afterTextChanged(editable: Editable?) {
+                    val field = binding.durationText
+                    if (!field.hasFocus()) return
+                    val typed = typedDigits.ifEmpty { "0" }.toIntOrNull() ?: 0
+                    val total = (typed / 100 * 60 + typed % 100).coerceAtMost(MAX_TYPED_SECONDS)
+                    val formatted = TimeFormat.minutesSeconds(total)
+                    if (field.text.toString() != formatted) {
+                        formatting = true
+                        field.setText(formatted)
+                        field.setSelection(formatted.length)
+                        formatting = false
+                    }
+                }
+            })
+        }
+
         fun bind(interval: Interval, position: Int) {
             val context = binding.root.context
             val type = interval.type
@@ -127,14 +177,23 @@ class IntervalAdapter(private val listener: Listener) :
                 binding.root.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             binding.stepNumber.isVisible = landscape
             binding.stepNumber.text = (position + 1).toString()
-            binding.root.alpha =
-                if (dimmedPosition == null || dimmedPosition == position) 1f else DIM_ALPHA
             binding.stepName.text = interval.description.ifBlank {
                 context.getString(type.labelRes)
             }
 
             binding.typeIcon.setImageResource(type.iconRes)
             binding.typeIcon.imageTintList = ColorStateList.valueOf(Palette.text(type))
+            val iconDp = when (type) {
+                IntervalType.PREPARE, IntervalType.REST -> 14
+                IntervalType.WORKOUT -> 16
+            }
+            val iconPx = (iconDp * context.resources.displayMetrics.density).roundToInt()
+            binding.typeIcon.layoutParams = binding.typeIcon.layoutParams.apply {
+                width = iconPx
+                height = iconPx
+            }
+            binding.dragHandle.setColorFilter(Palette.text(type))
+            binding.intervalMenuButton.setColorFilter(Palette.text(type))
             binding.typeLabel.text = context.getString(type.labelRes)
             binding.typeLabel.setTextColor(Palette.text(type))
 
@@ -144,13 +203,46 @@ class IntervalAdapter(private val listener: Listener) :
                 1f,
                 0x73FFFFFF
             )
-            binding.durationText.text = TimeFormat.clock(interval.durationSeconds)
+            binding.durationText.setText(TimeFormat.minutesSeconds(interval.durationSeconds))
+            // Editing the time by hand: commit on Done or when the field loses focus.
+            binding.durationText.setOnEditorActionListener { view, actionId, _ ->
+                // Done on the keyboard, and Enter, both finish the edit.
+                if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_NULL) {
+                    commitTypedDuration()
+                    view.clearFocus()
+                    val keyboard = view.context
+                        .getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    keyboard?.hideSoftInputFromWindow(view.windowToken, 0)
+                    true
+                } else {
+                    false
+                }
+            }
+            binding.durationText.setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) {
+                    typedDigits = binding.durationText.text.toString()
+                        .filter { it.isDigit() }
+                        .take(MAX_TYPED_DIGITS)
+                } else {
+                    commitTypedDuration()
+                }
+            }
+            // A tap selects the whole time so typing replaces it.
+            binding.durationText.setOnClickListener {
+                binding.durationText.selectAll()
+            }
 
             binding.decreaseButton.setOnClickListener {
-                listener.onDurationChanged(position, interval.durationSeconds - STEP_SECONDS)
+                val index = absoluteAdapterPosition
+                finishTyping()
+                val latest = items.getOrNull(index) ?: return@setOnClickListener
+                listener.onDurationChanged(index, latest.durationSeconds - STEP_SECONDS)
             }
             binding.increaseButton.setOnClickListener {
-                listener.onDurationChanged(position, interval.durationSeconds + STEP_SECONDS)
+                val index = absoluteAdapterPosition
+                finishTyping()
+                val latest = items.getOrNull(index) ?: return@setOnClickListener
+                listener.onDurationChanged(index, latest.durationSeconds + STEP_SECONDS)
             }
             binding.nameBlock.setOnClickListener {
                 listener.onEditStep(position, binding.root)
@@ -165,11 +257,46 @@ class IntervalAdapter(private val listener: Listener) :
                 false
             }
         }
+
+        /** Applies a time typed into the field, so a step builds on it, and closes the keyboard. */
+        private fun finishTyping() {
+            val field = binding.durationText
+            if (!field.hasFocus()) return
+            field.clearFocus()
+            val keyboard = field.context
+                .getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            keyboard?.hideSoftInputFromWindow(field.windowToken, 0)
+        }
+
+        /** Applies a typed m:ss time, or restores the shown time when it cannot be read. */
+        private fun commitTypedDuration() {
+            val index = absoluteAdapterPosition
+            val interval = items.getOrNull(index) ?: return
+            val seconds = parseDuration(binding.durationText.text.toString())
+            if (seconds == null || seconds == interval.durationSeconds) {
+                binding.durationText.setText(TimeFormat.minutesSeconds(interval.durationSeconds))
+            } else {
+                listener.onDurationChanged(index, seconds)
+            }
+        }
+    }
+
+    /** Reads "1:30" as ninety seconds; a bare number counts as seconds. */
+    private fun parseDuration(raw: String): Int? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        val parts = text.split(":")
+        if (parts.size == 1) return text.toIntOrNull()
+        if (parts.size != 2) return null
+        val minutes = parts[0].toIntOrNull() ?: return null
+        val seconds = parts[1].toIntOrNull() ?: return null
+        return minutes * 60 + seconds
     }
 
     companion object {
-        const val STEP_SECONDS = 15
-        private const val DIM_ALPHA = 0.4f
+        const val STEP_SECONDS = 1
+        private const val MAX_TYPED_SECONDS = 99 * 60 + 59
+        private const val MAX_TYPED_DIGITS = 4
         private const val GROW_SCALE = 0.35f
         private const val GROW_DURATION = 300L
         private const val GROW_STAGGER = 80L

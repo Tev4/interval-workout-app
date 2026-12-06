@@ -55,11 +55,12 @@
                     android:hint="@string/workout_name_hint"
                     android:imeOptions="actionDone"
                     android:inputType="textCapSentences"
+                    android:maxLength="14"
                     android:maxLines="1"
                     android:paddingHorizontal="8dp"
                     android:singleLine="true"
                     android:textColor="@color/text_primary"
-                    android:textColorHint="#80E9C4D6"
+                    android:textColorHint="#809AA6B0"
                     android:textSize="20sp"
                     tools:text="Core circuit" />
 
@@ -96,8 +97,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:paddingStart="8dp"
-            android:paddingTop="16dp"
+            android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:paddingBottom="16dp">
 
@@ -112,7 +112,7 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:paddingBottom="96dp"
+            android:paddingTop="8dp"
             tools:listitem="@layout/item_interval" />
         </FrameLayout>
 
@@ -181,22 +181,22 @@
             android:layout_height="wrap_content"
             android:background="@color/surface_edit"
             android:orientation="vertical"
-            android:paddingStart="12dp"
+            android:paddingStart="16dp"
             android:paddingTop="16dp"
-            android:paddingEnd="20dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="16dp">
 
             <TextView
                 android:id="@+id/saveButton"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="68dp"
                 android:background="@drawable/bg_save"
                 android:clickable="true"
                 android:elevation="2dp"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="@string/save"
-                android:textColor="@color/white"
+                android:textColor="@color/bg_edit"
                 android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>

@@ -1,7 +1,6 @@
 package com.example.intervalworkoutapp.data
 
 import android.content.Context
-import com.example.intervalworkoutapp.R
 import com.example.intervalworkoutapp.model.Interval
 import com.example.intervalworkoutapp.model.IntervalType
 import com.example.intervalworkoutapp.model.Workout
@@ -58,15 +57,28 @@ object WorkoutRepository {
         persist(context)
     }
 
+    /** Reorders the list in memory; the caller saves once the drag finishes. */
+    @Synchronized
+    fun move(from: Int, to: Int) {
+        if (from !in workouts.indices || to !in workouts.indices || from == to) return
+        workouts.add(to, workouts.removeAt(from))
+    }
+
+    /** Writes the current list, keeping its order, to disk. */
+    @Synchronized
+    fun save(context: Context) {
+        ensureLoaded(context)
+        persist(context)
+    }
+
     @Synchronized
     fun duplicate(context: Context, id: String): Workout? {
         ensureLoaded(context)
         val index = workouts.indexOfFirst { it.id == id }
         if (index < 0) return null
         val source = workouts[index]
-        val copy = source.copyWithNewIds(
-            name = context.getString(R.string.duplicate_name, source.name)
-        )
+        // A duplicate keeps the source's name, so it reads as the same workout.
+        val copy = source.copyWithNewIds()
         workouts.add(index + 1, copy)
         persist(context)
         return copy

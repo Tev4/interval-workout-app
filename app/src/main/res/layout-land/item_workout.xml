@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="100dp"
+    android:background="@color/type_rest"
+    android:clickable="true"
+    android:elevation="4dp"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="8dp">
+
+    <ImageView
+        android:id="@+id/dragHandle"
+        android:layout_width="20dp"
+        android:layout_height="22dp"
+        android:layout_marginEnd="4dp"
+        android:contentDescription="@string/drag_handle"
+        android:src="@drawable/ic_drag_handle"
+        android:tint="#E6F0FC" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/workoutName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#F2FBF6"
+            android:textSize="19sp"
+            android:textStyle="bold"
+            tools:text="Full body HIIT" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/workoutTotal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#E4F5EA"
+                android:textSize="14sp"
+                tools:text="22:00" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="6dp"
+                android:text="·"
+                android:textColor="#E4F5EA"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/workoutCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                tools:text="8 intervals" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/playButton"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_add_fab"
+        android:clickable="true"
+        android:contentDescription="@string/play"
+        android:focusable="true"
+        android:padding="10dp"
+        android:src="@drawable/ic_play"
+        android:tint="#082138" />
+
+    <ImageView
+        android:id="@+id/moreButton"
+        android:layout_width="32dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="2dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/more_options"
+        android:focusable="true"
+        android:padding="5dp"
+        android:src="@drawable/ic_more_vert"
+        android:tint="#E6F0FC" />
+</LinearLayout>

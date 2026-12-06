@@ -5,6 +5,12 @@ import java.util.Locale
 object TimeFormat {
 
     /** Formats a duration as m:ss, or h:mm:ss once it reaches an hour. */
+    /** Minutes and seconds only, so a long step reads "99:59" rather than "1:39:59". */
+    fun minutesSeconds(totalSeconds: Int): String {
+        val seconds = totalSeconds.coerceAtLeast(0)
+        return String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+    }
+
     fun clock(totalSeconds: Int): String {
         val seconds = totalSeconds.coerceAtLeast(0)
         val hours = seconds / 3600

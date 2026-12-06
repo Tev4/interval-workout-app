@@ -50,11 +50,12 @@
                 android:hint="@string/workout_name_hint"
                 android:imeOptions="actionDone"
                 android:inputType="textCapSentences"
+                android:maxLength="14"
                 android:maxLines="1"
                 android:paddingHorizontal="14dp"
                 android:singleLine="true"
                 android:textColor="@color/text_primary"
-                android:textColorHint="#80E9C4D6"
+                android:textColorHint="#809AA6B0"
                 android:textSize="15sp"
                 tools:text="Core circuit" />
 
@@ -97,7 +98,7 @@
                 android:focusable="true"
                 android:gravity="center"
                 android:text="@string/save"
-                android:textColor="@color/white"
+                android:textColor="@color/bg_edit"
                 android:textSize="15sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -113,7 +114,6 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:paddingStart="10dp"
-            android:paddingTop="16dp"
             android:paddingEnd="10dp"
             android:paddingBottom="10dp">
 
@@ -128,7 +128,7 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:paddingBottom="72dp"
+            android:paddingTop="8dp"
             tools:listitem="@layout/item_interval" />
         </FrameLayout>
 

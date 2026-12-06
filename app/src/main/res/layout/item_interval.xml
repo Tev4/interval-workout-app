@@ -45,7 +45,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/text_primary"
-            android:textSize="15sp"
+            android:textSize="17sp"
             android:textStyle="bold"
             tools:text="Circuit 1" />
 
@@ -70,7 +70,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:textColor="@color/type_work_text"
-                android:textSize="11sp"
+                android:textSize="13sp"
                 tools:text="Work" />
         </LinearLayout>
     </LinearLayout>
@@ -100,11 +100,20 @@
             android:layout_height="34dp"
             android:background="#73FFFFFF" />
 
-        <TextView
+        <EditText
             android:id="@+id/durationText"
             android:layout_width="48dp"
             android:layout_height="34dp"
+            android:background="@null"
             android:gravity="center"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:includeFontPadding="false"
+            android:inputType="number"
+            android:maxLines="1"
+            android:padding="0dp"
+            android:selectAllOnFocus="true"
+            android:singleLine="true"
             android:textColor="@color/white"
             android:textSize="15sp"
             tools:text="1:30" />

@@ -19,8 +19,16 @@
 
     <style name="Theme.IntervalWorkoutApp" parent="Base.Theme.IntervalWorkoutApp" />
 
-    <style name="Widget.IntervalWorkoutApp.PopupLabel" parent="">
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">15sp</item>
+    <!-- Three-dot card and step menus: a short grow from the card corner, a quicker fade out. -->
+    <style name="Animation.IntervalWorkoutApp.PopupMenu" parent="">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_in</item>
+        <item name="android:windowExitAnimation">@anim/popup_menu_out</item>
     </style>
+
+    <!-- The confirm panel grows in over its own animated scrim. -->
+    <style name="Animation.IntervalWorkoutApp.Dialog" parent="">
+        <item name="android:windowEnterAnimation">@anim/dialog_in</item>
+        <item name="android:windowExitAnimation">@anim/dialog_out</item>
+    </style>
+
 </resources>

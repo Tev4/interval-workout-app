@@ -4,10 +4,10 @@ package com.example.intervalworkoutapp.play
 object PlaybackMath {
 
     /**
-     * Fraction of the current step still to run, 0..1. A step starts with the ring
-     * filled and drains to empty as its timer runs out; sub-second remaining time
-     * keeps that motion on every frame instead of once per second. A finished
-     * workout (or one without steps) leaves the ring empty.
+     * Fraction of the current step already run, 0..1. A step starts with the ring
+     * empty and fills up as its timer runs out; sub-second remaining time keeps
+     * that motion on every frame instead of once per second. A finished workout
+     * leaves the ring full, and one without steps leaves it empty.
      */
     fun stepFraction(
         remainingMillis: Long,
@@ -15,8 +15,9 @@ object PlaybackMath {
         finished: Boolean,
         hasStep: Boolean
     ): Float = when {
-        finished || !hasStep -> 0f
+        finished -> if (hasStep) 1f else 0f
+        !hasStep -> 0f
         durationMillis <= 0L -> 0f
-        else -> (remainingMillis.toFloat() / durationMillis).coerceIn(0f, 1f)
+        else -> (1f - remainingMillis.toFloat() / durationMillis).coerceIn(0f, 1f)
     }
 }

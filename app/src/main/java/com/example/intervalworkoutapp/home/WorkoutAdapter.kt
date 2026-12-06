@@ -1,6 +1,7 @@
 package com.example.intervalworkoutapp.home
 
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -14,23 +15,23 @@ import com.example.intervalworkoutapp.util.TimeFormat
 class WorkoutAdapter(
     private val onOpen: (Workout) -> Unit,
     private val onPlay: (Workout) -> Unit,
-    private val onMenu: (Workout, View, Int) -> Unit
+    private val onMenu: (Workout, View, Int) -> Unit,
+    private val onDragStart: (RecyclerView.ViewHolder) -> Unit
 ) : RecyclerView.Adapter<WorkoutAdapter.Holder>() {
 
     private val items = mutableListOf<Workout>()
-    private var dimmedId: String? = null
-
-    /** Fades every card except [workoutId]; pass null to restore all cards. */
-    fun dimAllExcept(workoutId: String?) {
-        if (dimmedId == workoutId) return
-        dimmedId = workoutId
-        notifyDataSetChanged()
-    }
 
     fun submit(workouts: List<Workout>) {
         items.clear()
         items.addAll(workouts)
         notifyDataSetChanged()
+    }
+
+    fun move(from: Int, to: Int) {
+        if (from !in items.indices || to !in items.indices) return
+        val item = items.removeAt(from)
+        items.add(to, item)
+        notifyItemMoved(from, to)
     }
 
     override fun getItemCount(): Int = items.size
@@ -49,6 +50,8 @@ class WorkoutAdapter(
             val context = binding.root.context
             val cardColor = Palette.colorOf(workout.color, position)
             val playGradient = Palette.playGradient(cardColor)
+            val text = Palette.cardText(cardColor)
+            val muted = Palette.cardMuted(cardColor)
 
             binding.root.background = Shapes.rounded(cardColor, 16f)
             binding.playButton.background = Shapes.circleGradient(
@@ -57,17 +60,27 @@ class WorkoutAdapter(
             )
             binding.playButton.setColorFilter(Palette.playInk(cardColor))
 
+            binding.workoutName.setTextColor(text)
             binding.workoutName.text =
                 workout.name.ifBlank { context.getString(R.string.new_workout_default) }
+            binding.workoutTotal.setTextColor(muted)
             binding.workoutTotal.text = TimeFormat.clock(workout.totalSeconds)
+            binding.workoutCount.setTextColor(text)
             binding.workoutCount.text = context.resources.getQuantityString(
                 R.plurals.interval_count,
                 workout.intervals.size,
                 workout.intervals.size
             )
+            binding.dragHandle.setColorFilter(muted)
+            binding.moreButton.setColorFilter(muted)
 
-            binding.root.alpha =
-                if (dimmedId == null || workout.id == dimmedId) 1f else DIM_ALPHA
+
+            binding.dragHandle.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    onDragStart(this)
+                }
+                false
+            }
 
             binding.root.setOnClickListener { onOpen(workout) }
             binding.root.setOnLongClickListener {
@@ -79,7 +92,4 @@ class WorkoutAdapter(
         }
     }
 
-    companion object {
-        private const val DIM_ALPHA = 0.72f
-    }
 }

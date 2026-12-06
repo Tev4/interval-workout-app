@@ -18,24 +18,58 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-    <FrameLayout
-        android:id="@+id/workoutListWrap"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-        <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/workoutList"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:paddingStart="22dp"
-        android:paddingTop="22dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="84dp"
-        tools:listitem="@layout/item_workout" />
-    </FrameLayout>
+            <FrameLayout
+                android:id="@+id/workoutListWrap"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
 
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/workoutList"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:overScrollMode="never"
+                    android:paddingStart="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="16dp"
+                    tools:listitem="@layout/item_workout" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/footerBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="12dp">
+
+                <FrameLayout
+                    android:id="@+id/newWorkoutButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:background="@color/surface_sheet"
+                    android:clickable="true"
+                    android:contentDescription="@string/new_workout"
+                    android:elevation="6dp"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_add"
+                        android:tint="@color/card_plus" />
+                </FrameLayout>
+            </FrameLayout>
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/emptyState"
@@ -65,33 +99,5 @@
                 android:textColor="@color/text_muted"
                 android:textSize="14sp" />
         </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="72dp"
-            android:layout_gravity="bottom"
-            android:background="@drawable/bg_home_fade" />
-
-        <FrameLayout
-            android:id="@+id/newWorkoutButton"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_gravity="bottom|end"
-            android:layout_marginEnd="18dp"
-            android:layout_marginBottom="22dp"
-            android:background="@drawable/bg_home_fab"
-            android:clickable="true"
-            android:contentDescription="@string/new_workout"
-            android:elevation="8dp"
-            android:focusable="true">
-
-            <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                                    android:src="@drawable/ic_add"
-                    android:tint="@color/home_fab_ink" />
-        </FrameLayout>
     </FrameLayout>
 </FrameLayout>

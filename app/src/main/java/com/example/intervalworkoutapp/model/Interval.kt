@@ -21,7 +21,7 @@ data class Interval(
     companion object {
         const val DEFAULT_DURATION_SECONDS = 30
         const val MIN_DURATION_SECONDS = 1
-        const val MAX_DURATION_SECONDS = 359_999
+        const val MAX_DURATION_SECONDS = 99 * 60 + 59
 
         fun newId(): String = UUID.randomUUID().toString()
     }

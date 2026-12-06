@@ -8,17 +8,24 @@
     android:clickable="true"
     android:elevation="4dp"
     android:focusable="true"
-    android:gravity="center_vertical"
     android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="14dp"
-    android:paddingBottom="16dp">
+    android:padding="10dp">
+
+    <ImageView
+        android:id="@+id/dragHandle"
+        android:layout_width="20dp"
+        android:layout_height="22dp"
+        android:layout_marginEnd="4dp"
+        android:contentDescription="@string/drag_handle"
+        android:src="@drawable/ic_drag_handle"
+        android:tint="#E6F0FC" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -28,7 +35,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textColor="@color/text_secondary"
+            android:textColor="#F2FBF6"
             android:textSize="22sp"
             android:textStyle="bold"
             tools:text="Full body HIIT" />
@@ -36,7 +43,7 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -44,7 +51,7 @@
                 android:id="@+id/workoutTotal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#E6F0FC"
+                android:textColor="#E4F5EA"
                 android:textSize="16sp"
                 tools:text="22:00" />
 
@@ -53,14 +60,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="8dp"
                 android:text="·"
-                android:textColor="#E6F0FC"
+                android:textColor="#E4F5EA"
                 android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/workoutCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#FFFFFFFF"
+                android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 tools:text="8 intervals" />
         </LinearLayout>

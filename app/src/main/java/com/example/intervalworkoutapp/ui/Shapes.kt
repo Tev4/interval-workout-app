@@ -22,6 +22,11 @@ object Shapes {
         }
     }
 
+    fun circle(color: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(color)
+    }
+
     fun circleGradient(from: Int, to: Int): GradientDrawable =
         GradientDrawable(
             GradientDrawable.Orientation.TL_BR,

@@ -23,10 +23,10 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="24dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="12dp">
 
             <FrameLayout
                 android:layout_width="280dp"
@@ -39,7 +39,7 @@
 
                 <LinearLayout
                     android:id="@+id/ringOverlay"
-                    android:layout_width="200dp"
+                    android:layout_width="232dp"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:gravity="center_horizontal"
@@ -56,16 +56,17 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:textColor="@color/type_work_text"
-                            android:textSize="11sp"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
                             tools:text="2/5" />
 
                         <TextView
                             android:id="@+id/stepKind"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
+                            android:layout_marginStart="4dp"
                             android:textColor="@color/type_work_text"
-                            android:textSize="11sp"
+                            android:textSize="20sp"
                             android:textStyle="bold"
                             tools:text="WORK" />
                     </LinearLayout>
@@ -73,9 +74,9 @@
                     <TextView
                         android:id="@+id/stepTime"
                         android:layout_width="match_parent"
-                        android:layout_height="64dp"
-                        android:autoSizeMaxTextSize="58sp"
-                        android:autoSizeMinTextSize="34sp"
+                        android:layout_height="74dp"
+                        android:autoSizeMaxTextSize="74sp"
+                        android:autoSizeMinTextSize="40sp"
                         android:autoSizeStepGranularity="2sp"
                         android:autoSizeTextType="uniform"
                         android:gravity="center"
@@ -89,22 +90,63 @@
                         android:id="@+id/stepName"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="20dp"
                         android:ellipsize="end"
                         android:gravity="center"
                         android:maxLines="1"
                         android:textColor="@color/type_work_text"
-                        android:textSize="14sp"
-                        tools:text="Circuit 1" />
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        tools:text="CIRCUIT 1" />
                 </LinearLayout>
             </FrameLayout>
 
             <LinearLayout
-                android:id="@+id/nextSteps"
+                android:id="@+id/nextStepsArea"
                 android:layout_width="170dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="26dp"
-                android:gravity="start"
-                android:orientation="vertical" />
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/nextCaption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="start"
+                    android:text="@string/next_prefix"
+                    android:textColor="@color/type_work_text"
+                    android:textSize="25sp"
+                    android:textStyle="bold" />
+
+                <FrameLayout
+                    android:id="@+id/nextStepsClip"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <ScrollView
+                        android:id="@+id/nextStepsScroll"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:overScrollMode="never"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/nextSteps"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="start|center_vertical"
+                            android:orientation="vertical" />
+                    </ScrollView>
+
+                    <View
+                        android:id="@+id/nextStepsFade"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_gravity="bottom" />
+                </FrameLayout>
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -122,7 +164,7 @@
                     android:gravity="center"
                     android:maxLines="2"
                     android:textColor="@color/white"
-                    android:textSize="36sp"
+                    android:textSize="42sp"
                     android:textStyle="bold"
                     tools:text="Core circuit" />
 
@@ -176,13 +218,18 @@
 
         <ImageView
             android:id="@+id/closeButton"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_marginStart="22dp"
-            android:layout_marginTop="22dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="26dp"
+            android:layout_marginTop="58dp"
             android:contentDescription="@string/close_workout"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_close"
             android:tint="@color/type_work_text" />
     </FrameLayout>
+
+    <include
+        android:id="@+id/completePanel"
+        layout="@layout/include_workout_complete" />
+
 </FrameLayout>

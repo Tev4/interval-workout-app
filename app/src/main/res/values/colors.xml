@@ -1,76 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
     <!-- Global surfaces -->
-    <color name="bg_home">#0F1720</color>
-    <color name="bg_home_status">#1F2C3A</color>
-    <color name="bg_edit">#241019</color>
-    <color name="surface_edit">#482139</color>
-    <color name="surface_sheet">#3C1A2C</color>
-    <color name="surface_field">#2A1420</color>
-    <color name="surface_popup">#241320</color>
-    <color name="border">#6E3757</color>
-    <color name="border_light">#A95684</color>
+    <color name="bg_home">#0E1013</color>
+    <color name="bg_home_status">#0E1013</color>
+    <color name="bg_edit">#0E1013</color>
+    <color name="surface_edit">#1A1F24</color>
+    <color name="surface_sheet">#1A1F24</color>
+    <color name="surface_field">#141A20</color>
+    <color name="surface_popup">#16191D</color>
+    <color name="border">#2A3138</color>
+    <color name="card_plus">#5E6A76</color>
 
     <color name="text_primary">#FAFCFD</color>
-    <color name="text_secondary">#EBF1FA</color>
-    <color name="text_muted">#E9C4D6</color>
+    <color name="text_muted">#9AA6B0</color>
 
-    <color name="primary">#8E3D68</color>
-    <color name="accent_stroke">#C68AAC</color>
+    <color name="primary">#147A4C</color>
+    <color name="accent_stroke">#A9B6C2</color>
 
-    <color name="add_gradient_start">#FFC9DC</color>
-    <color name="add_gradient_end">#F291B4</color>
-    <color name="home_fab_start">#3C86CC</color>
-    <color name="home_fab_end">#BBDCFF</color>
-    <color name="home_fab_ink">#082138</color>
-    <color name="on_add">#2E0718</color>
+    <color name="add_gradient_start">#E9EEF2</color>
+    <color name="add_gradient_end">#A9B6C2</color>
+    <color name="on_add">#0E1013</color>
 
-    <color name="scrim">#B3241019</color>
+    <color name="scrim">#B30E1013</color>
 
     <!-- Prepare (green) -->
     <color name="type_prepare">#157347</color>
-    <color name="type_prepare_stepper">#17824F</color>
-    <color name="type_prepare_stroke">#2A9560</color>
     <color name="type_prepare_text">#D8F0E2</color>
-    <color name="type_prepare_track">#123B24</color>
-    <color name="type_prepare_disc">#04170B</color>
-    <color name="type_prepare_surface">#0F3520</color>
-    <color name="type_prepare_bg">#061B0C</color>
-    <color name="type_prepare_accent">#5FC48F</color>
 
     <!-- Work (red) -->
     <color name="type_work">#A62A22</color>
     <color name="type_work_stepper">#B7332A</color>
-    <color name="type_work_stroke">#C9453A</color>
     <color name="type_work_text">#FFD9D5</color>
-    <color name="type_work_track">#5C211C</color>
-    <color name="type_work_disc">#1B0807</color>
     <color name="type_work_surface">#4A1512</color>
     <color name="type_work_bg">#2B0D0B</color>
-    <color name="type_work_accent">#FF8F86</color>
 
     <!-- Rest (blue) -->
     <color name="type_rest">#1F5F9E</color>
-    <color name="type_rest_stepper">#2670B3</color>
-    <color name="type_rest_stroke">#3D82C4</color>
     <color name="type_rest_text">#D6E7F7</color>
-    <color name="type_rest_track">#123252</color>
-    <color name="type_rest_disc">#05121F</color>
-    <color name="type_rest_surface">#0E2A44</color>
-    <color name="type_rest_bg">#07182B</color>
-    <color name="type_rest_accent">#6FAEDD</color>
 
     <!-- Paused (amber) -->
-    <color name="paused_bg">#1D1503</color>
-    <color name="paused_surface">#3E2F0A</color>
-    <color name="paused_track">#4A3A10</color>
-    <color name="paused_progress">#F5C443</color>
-    <color name="paused_disc">#1A1303</color>
-    <color name="paused_text">#F8ECC9</color>
-    <color name="paused_accent">#DDB866</color>
-    <color name="paused_control">#8A6A14</color>
-    <color name="paused_ink">#231A05</color>
 </resources>

@@ -24,9 +24,10 @@
         android:paddingEnd="8dp"
         android:paddingBottom="40dp">
 
+        <!-- Tall enough for the 40sp title's descenders, which reach past its line box. -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="46dp">
+            android:layout_height="54dp">
 
             <TextView
                 android:id="@+id/workoutName"
@@ -37,16 +38,20 @@
                 android:gravity="center"
                 android:maxLines="1"
                 android:textColor="@color/white"
-                android:textSize="36sp"
+                android:textSize="40sp"
                 android:textStyle="bold"
                 tools:text="Core circuit" />
 
+            <!-- Nudged 7dp past the title's box centre so it lines up with the letters:
+                 a 40sp bold title's ink sits low inside its box, and the word's optical
+                 middle (cap top to descender) is what the X has to meet. -->
             <ImageView
                 android:id="@+id/closeButton"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:layout_gravity="start|top"
-                android:layout_marginTop="11dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="15dp"
                 android:contentDescription="@string/close_workout"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_close"
@@ -82,16 +87,17 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textColor="@color/type_work_text"
-                        android:textSize="11sp"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
                         tools:text="2/5" />
 
                     <TextView
                         android:id="@+id/stepKind"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="4dp"
                         android:textColor="@color/type_work_text"
-                        android:textSize="11sp"
+                        android:textSize="20sp"
                         android:textStyle="bold"
                         tools:text="WORK" />
                 </LinearLayout>
@@ -99,9 +105,9 @@
                 <TextView
                     android:id="@+id/stepTime"
                     android:layout_width="match_parent"
-                    android:layout_height="64dp"
-                    android:autoSizeMaxTextSize="58sp"
-                    android:autoSizeMinTextSize="34sp"
+                    android:layout_height="74dp"
+                    android:autoSizeMaxTextSize="74sp"
+                    android:autoSizeMinTextSize="40sp"
                     android:autoSizeStepGranularity="2sp"
                     android:autoSizeTextType="uniform"
                     android:gravity="center"
@@ -115,24 +121,63 @@
                     android:id="@+id/stepName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
                     android:ellipsize="end"
                     android:gravity="center"
-                    android:layout_marginTop="2dp"
                     android:maxLines="1"
                     android:textColor="@color/type_work_text"
-                    android:textSize="14sp"
-                    tools:text="Circuit 1" />
+                    android:textSize="25sp"
+                    android:textStyle="bold"
+                    tools:text="CIRCUIT 1" />
             </LinearLayout>
         </FrameLayout>
 
+        <!-- The caption stays put; only the four rows under it scroll, fading at the bottom edge. -->
         <LinearLayout
-            android:id="@+id/nextSteps"
+            android:id="@+id/nextStepsArea"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:paddingStart="36dp" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/nextCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/next_prefix"
+                android:textColor="@color/type_work_text"
+                android:textSize="25sp"
+                android:textStyle="bold" />
+
+            <FrameLayout
+                android:id="@+id/nextStepsClip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp">
+
+                <ScrollView
+                    android:id="@+id/nextStepsScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:overScrollMode="never"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/nextSteps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical" />
+                </ScrollView>
+
+                <View
+                    android:id="@+id/nextStepsFade"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_gravity="bottom" />
+            </FrameLayout>
+        </LinearLayout>
 
         <Space
             android:layout_width="match_parent"
@@ -184,4 +229,9 @@
                 android:tint="@color/type_work_bg" />
         </LinearLayout>
     </LinearLayout>
+
+    <include
+        android:id="@+id/completePanel"
+        layout="@layout/include_workout_complete" />
+
 </FrameLayout>

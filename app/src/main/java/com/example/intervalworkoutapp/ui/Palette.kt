@@ -4,33 +4,41 @@ import android.graphics.Color
 import com.example.intervalworkoutapp.model.IntervalType
 import kotlin.math.roundToInt
 
-/** Colour tokens and derived shades for the dark berry design. */
+/** Colour tokens and derived shades for the dark design. */
 object Palette {
 
+    // Home chrome
+    val homeSurface = 0xFF1A1F24.toInt()
+    val homeHairline = 0xFF2A3138.toInt()
+
+    // Edit chrome
+    val editBackground = 0xFF0E1013.toInt()
+    val editSurface = 0xFF1A1F24.toInt()
+    val editHairline = 0xFF2A3138.toInt()
+    val editMuted = 0xFF9AA6B0.toInt()
+
+    // Off-white primary action / add controls
+    val addStart = 0xFFE9EEF2.toInt()
+    val addEnd = 0xFFA9B6C2.toInt()
+    val addInk = 0xFF0E1013.toInt()
+
     val swatches = intArrayOf(
-        0xFF1D5FA8.toInt(),
-        0xFF0E6E72.toInt(),
-        0xFF2C7A3F.toInt(),
-        0xFF8E3D68.toInt(),
-        0xFF5C6B1E.toInt(),
-        0xFF7A5A0E.toInt(),
-        0xFF8F4A12.toInt(),
-        0xFFA82F27.toInt(),
-        0xFF8A2E78.toInt(),
-        0xFF5B3F9E.toInt(),
-        0xFF3B4B6B.toInt(),
-        0xFF7A4B2A.toInt()
+        0xFF0E9E5A.toInt(),
+        0xFF1E73C8.toInt(),
+        0xFFB87A0E.toInt(),
+        0xFFA63A56.toInt(),
+        0xFFD2661A.toInt(),
+        0xFFC7242F.toInt(),
+        0xFF8EB515.toInt(),
+        0xFF4FA81E.toInt(),
+        0xFF0E9C8F.toInt(),
+        0xFF0E93C9.toInt(),
+        0xFFD2452E.toInt(),
+        0xFFC43A6A.toInt()
     )
 
     val pausedBackground = 0xFF1D1503.toInt()
-    val pausedSurface = 0xFF3E2F0A.toInt()
-    val pausedTrack = 0xFF4A3A10.toInt()
-    val pausedDisc = 0xFF1A1303.toInt()
     val pausedProgress = 0xFFF5C443.toInt()
-    val pausedText = 0xFFF8ECC9.toInt()
-    val pausedAccent = 0xFFDDB866.toInt()
-    val pausedControl = 0xFF8A6A14.toInt()
-    val pausedInk = 0xFF231A05.toInt()
 
     fun colorOf(value: String?, fallbackIndex: Int = 0): Int {
         val parsed = value
@@ -40,6 +48,12 @@ object Palette {
     }
 
     fun hex(color: Int): String = String.format("#%06X", 0xFFFFFF and color)
+
+    /** Light text that keeps the card's hue, as on the Home cards. */
+    fun cardText(cardColor: Int): Int = tintHsv(cardColor, 0.10f, 0.99f)
+
+    /** Softer card text for the duration and interval line. */
+    fun cardMuted(cardColor: Int): Int = tintHsv(cardColor, 0.18f, 0.92f)
 
     fun base(type: IntervalType?): Int = when (type) {
         IntervalType.PREPARE -> 0xFF157347.toInt()
@@ -95,11 +109,21 @@ object Palette {
         else -> 0xFFFF6A5C.toInt()
     }
 
+    /** Filled control circle for the current screen (the ring's own colour). */
+    fun control(type: IntervalType?): Int =
+        if (type == null) pausedProgress else progress(type)
+
     fun background(type: IntervalType?): Int = when (type) {
         IntervalType.PREPARE -> 0xFF061B0C.toInt()
         IntervalType.REST -> 0xFF07182B.toInt()
         else -> 0xFF2B0D0B.toInt()
     }
+
+    /** Hairline between upcoming steps, a shade above the screen it sits on. */
+    fun separator(type: IntervalType?, paused: Boolean): Int = lighten(
+        if (paused) pausedBackground else background(type),
+        0.16f
+    )
 
     fun lighten(color: Int, fraction: Float): Int {
         val f = fraction.coerceIn(0f, 1f)
@@ -110,10 +134,10 @@ object Palette {
         )
     }
 
-    /** Muted text tint (design's #E9C4D6 on #8E3D68). */
+    /** Muted text tint. */
     fun muted(color: Int): Int = tintHsv(color, 0.16f, 0.91f)
 
-    /** Light outline for themed controls (design's #C68AAC on #8E3D68). */
+    /** Light outline for themed controls. */
     fun outline(color: Int): Int = tintHsv(color, 0.30f, 0.78f)
 
     fun withAlpha(color: Int, alpha: Int): Int =

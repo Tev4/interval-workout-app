@@ -23,23 +23,23 @@ private fun fraction(
 class PlaybackMathTest {
 
     @Test
-    fun stepStartRendersAFullRing() {
-        assertEquals(1f, fraction(30_000L, 30_000L), EPSILON)
+    fun stepStartRendersAnEmptyRing() {
+        assertEquals(0f, fraction(30_000L, 30_000L), EPSILON)
     }
 
     @Test
-    fun stepEndRendersAnEmptyRing() {
-        assertEquals(0f, fraction(0L, 30_000L), EPSILON)
+    fun stepEndRendersAFullRing() {
+        assertEquals(1f, fraction(0L, 30_000L), EPSILON)
     }
 
     @Test
     fun subSecondOffsetsMapExactly() {
         val duration = 8_000L
-        assertEquals(1f, fraction(8_000L, duration), EPSILON)
-        assertEquals(0.875f, fraction(7_000L, duration), EPSILON)
+        assertEquals(0f, fraction(8_000L, duration), EPSILON)
+        assertEquals(0.125f, fraction(7_000L, duration), EPSILON)
         assertEquals(0.5f, fraction(4_000L, duration), EPSILON)
-        assertEquals(0.125f, fraction(1_000L, duration), EPSILON)
-        assertEquals(0f, fraction(0L, duration), EPSILON)
+        assertEquals(0.875f, fraction(1_000L, duration), EPSILON)
+        assertEquals(1f, fraction(0L, duration), EPSILON)
     }
 
     @Test
@@ -51,18 +51,18 @@ class PlaybackMathTest {
         while (remaining > 0L) {
             remaining = (remaining - FRAME_MS).coerceAtLeast(0L)
             val current = fraction(remaining, duration)
-            assertTrue("ring must shrink on frame $frames", current < previous)
+            assertTrue("ring must grow on frame $frames", current > previous)
             previous = current
             frames++
         }
-        assertEquals(0f, previous, EPSILON)
+        assertEquals(1f, previous, EPSILON)
         assertTrue("a 30 s step should take about 1875 frames", frames > 1_800)
     }
 
     @Test
     fun remainingTimeIsClampedToTheRing() {
-        assertEquals(1f, fraction(40_000L, 30_000L), EPSILON)
-        assertEquals(0f, fraction(-1L, 30_000L), EPSILON)
+        assertEquals(0f, fraction(40_000L, 30_000L), EPSILON)
+        assertEquals(1f, fraction(-1L, 30_000L), EPSILON)
     }
 
     @Test
@@ -71,8 +71,8 @@ class PlaybackMathTest {
     }
 
     @Test
-    fun finishedWorkoutLeavesTheRingEmpty() {
-        assertEquals(0f, fraction(0L, 30_000L, finished = true), EPSILON)
+    fun finishedWorkoutFillsTheRing() {
+        assertEquals(1f, fraction(0L, 30_000L, finished = true), EPSILON)
     }
 
     @Test
@@ -91,7 +91,7 @@ class PlaybackEngineRingTest {
         repeat(120) { frame ->
             engine.tick(FRAME_MS)
             val current = engine.ringFraction()
-            assertTrue("ring must move on frame $frame", current < previous)
+            assertTrue("ring must move on frame $frame", current > previous)
             previous = current
         }
     }
@@ -101,7 +101,7 @@ class PlaybackEngineRingTest {
         val engine = engineOf(10)
         engine.tick(2_500L)
         val beforePause = engine.ringFraction()
-        assertEquals(0.75f, beforePause, EPSILON)
+        assertEquals(0.25f, beforePause, EPSILON)
 
         engine.togglePause()
         engine.tick(5_000L)
@@ -109,29 +109,29 @@ class PlaybackEngineRingTest {
 
         engine.togglePause()
         engine.tick(500L)
-        assertEquals(0.70f, engine.ringFraction(), EPSILON)
+        assertEquals(0.30f, engine.ringFraction(), EPSILON)
     }
 
     @Test
-    fun stepBoundaryLandsOnAFullRingImmediately() {
+    fun stepBoundaryStartsOnAnEmptyRing() {
         val engine = engineOf(4, 3)
         engine.tick(3_990L)
-        assertTrue("10 ms left should be nearly empty", engine.ringFraction() < 0.01f)
+        assertTrue("10 ms left should be nearly full", engine.ringFraction() > 0.99f)
 
         engine.tick(10L)
         assertEquals(1, engine.index)
-        assertEquals(1f, engine.ringFraction(), EPSILON)
+        assertEquals(0f, engine.ringFraction(), EPSILON)
     }
 
     @Test
-    fun completionLandsOnAnEmptyRing() {
+    fun completionLandsOnAFullRing() {
         val engine = engineOf(2)
         engine.tick(1_999L)
-        assertTrue("1 ms left should be nearly empty", engine.ringFraction() < 0.01f)
+        assertTrue("1 ms left should be nearly full", engine.ringFraction() > 0.99f)
 
         engine.tick(1L)
         assertTrue(engine.isFinished)
-        assertEquals(0f, engine.ringFraction(), EPSILON)
+        assertEquals(1f, engine.ringFraction(), EPSILON)
     }
 
     @Test

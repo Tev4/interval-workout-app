@@ -37,6 +37,13 @@ class PlaybackViewModel : ViewModel() {
         lastTickAt = now
     }
 
+    /** Runs the same workout again from the top, after it finished. */
+    fun restart(workout: Workout, now: Long) {
+        workoutId = workout.id
+        engine = PlaybackEngine(workout.intervals)
+        lastTickAt = now
+    }
+
     /** Re-anchors the clock without counting time spent away from the screen. */
     fun resync(now: Long) {
         lastTickAt = now
@@ -66,7 +73,7 @@ class PlaybackViewModel : ViewModel() {
      * clock without building a snapshot.
      */
     fun stepFraction(): Float {
-        val engine = engine ?: return 1f
+        val engine = engine ?: return 0f
         return PlaybackMath.stepFraction(
             remainingMillis = engine.stepRemainingMillis,
             durationMillis = engine.stepDurationSeconds().toLong() * 1_000L,
@@ -100,7 +107,7 @@ class PlaybackViewModel : ViewModel() {
             finished = engine.isFinished,
             current = engine.currentStep(),
             next = engine.nextStep(),
-            upcoming = engine.upcomingSteps(3)
+            upcoming = engine.upcomingSteps(engine.stepCount)
         )
     }
 

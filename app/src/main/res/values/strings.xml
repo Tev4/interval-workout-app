@@ -2,19 +2,16 @@
     <string name="app_name">Interval Workout App</string>
 
     <!-- Home -->
-    <string name="home_title">Workouts</string>
     <string name="new_workout">New workout</string>
     <string name="new_workout_default">New workout</string>
     <string name="home_empty_title">No workouts yet</string>
     <string name="home_empty_body">Tap the + button to create your first workout.</string>
-    <string name="workout_summary">Total %1$s · %2$s</string>
     <plurals name="interval_count">
         <item quantity="one">%d interval</item>
         <item quantity="other">%d intervals</item>
     </plurals>
-    <string name="delete_workout_title">Delete workout?</string>
-    <string name="delete_workout_message">“%1$s” will be permanently deleted.</string>
-    <string name="duplicate_name">%1$s (copy)</string>
+    <string name="confirm_title">Are you sure?</string>
+    <string name="delete_workout_message">Deleting this workout cannot be undone.</string>
     <string name="delete">Delete</string>
     <string name="edit">Edit</string>
     <string name="duplicate">Duplicate</string>
@@ -26,7 +23,7 @@
     <string name="add_step">Add step</string>
     <string name="edit_empty_title">No intervals yet</string>
     <string name="edit_empty_body">Use the + button to add your first step.</string>
-    <string name="intervals_meta">Intervals: %1$d · Total duration: %2$s</string>
+    <string name="intervals_meta">Intervals: %1$d    Total duration: %2$s</string>
     <string name="new_interval_above">Add interval above</string>
     <string name="new_interval_below">Add interval below</string>
     <string name="delete_interval">Delete interval</string>
@@ -34,18 +31,22 @@
     <string name="step_name_label">NAME</string>
     <string name="step_type_label">TYPE</string>
     <string name="workout_name_hint">Workout name</string>
+    <string name="unsaved_message">You have unsaved changes.</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
     <string name="cancel">Cancel</string>
     <string name="done">Done</string>
+    <string name="duplicate_values">Duplicate values</string>
+    <string name="duplicate_values_name">Name</string>
+    <string name="duplicate_values_duration">Duration</string>
+    <string name="duplicate_values_same_type">All of the same type</string>
+    <string name="duplicate_values_all">All</string>
+    <string name="apply">Apply</string>
     <string name="work_rest">Work &amp; Rest</string>
     <string name="colour">Workout colour</string>
     <string name="decrease_duration">Decrease duration</string>
     <string name="increase_duration">Increase duration</string>
     <string name="drag_handle">Drag to reorder</string>
-    <string name="step_number">Step %1$d</string>
-    <string name="add_prepare">Add prepare step</string>
-    <string name="add_work">Add work step</string>
-    <string name="add_rest">Add rest step</string>
-    <string name="add_work_rest">Add work and rest</string>
     <string name="back">Back</string>
 
     <!-- Interval types -->
@@ -61,11 +62,16 @@
     <!-- Play -->
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
-    <string name="next_prefix">NEXT:</string>
+    <string name="next_prefix">NEXT</string>
+    <string name="next_prefix_colon">NEXT:</string>
     <string name="next_step_line">%1$s · %2$s</string>
-    <string name="no_next_step">—</string>
     <string name="skip_step">Skip step</string>
     <string name="previous_step">Back one step</string>
     <string name="workout_complete">Workout complete</string>
+    <string name="repeat_workout">Repeat workout</string>
+    <string name="complete_total_time">Total time</string>
+    <string name="complete_intervals">Intervals</string>
+    <string name="complete_work_rest">Work · Rest</string>
+    <string name="complete_work_time">Work time</string>
     <string name="close_workout">Close workout</string>
 </resources>
