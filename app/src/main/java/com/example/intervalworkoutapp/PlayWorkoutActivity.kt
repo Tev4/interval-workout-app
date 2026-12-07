@@ -10,6 +10,7 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
@@ -39,9 +40,12 @@ import com.example.intervalworkoutapp.model.IntervalType
 import com.example.intervalworkoutapp.model.Workout
 import com.example.intervalworkoutapp.play.PlaybackSnapshot
 import com.example.intervalworkoutapp.play.PlaybackViewModel
+import com.example.intervalworkoutapp.ui.ConfirmDialog
+import com.example.intervalworkoutapp.ui.Cue
 import com.example.intervalworkoutapp.ui.Palette
 import com.example.intervalworkoutapp.ui.RotationFade
 import com.example.intervalworkoutapp.ui.Shapes
+import com.example.intervalworkoutapp.ui.Sounds
 import com.example.intervalworkoutapp.util.TimeFormat
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -70,6 +74,9 @@ class PlayWorkoutActivity : AppCompatActivity() {
     private var darkStatusBarApplied: Boolean? = null
     /** The palette on screen, so a step's theme change can cross-fade instead of snapping. */
     private var themeScreen: BrightScreen? = null
+    /** The step whose cue has played, and whether the workout's completion cue has. */
+    private var cuedIndex = -1
+    private var completionCued = false
 
     // The completion screen has its own warm green, deliberately apart from the prepare step's.
     private val brightTop = Color.parseColor("#40C25A")
@@ -86,9 +93,6 @@ class PlayWorkoutActivity : AppCompatActivity() {
     private val brightDoneInk = Color.parseColor("#0B4A22")
     private val brightRepeat = Color.parseColor("#0B5B2B")
     private val brightRepeatStroke = Color.parseColor("#43B060")
-    /** The landscape ground is bright, so its X stays dark whatever step is running. */
-    private val landscapeCloseInk = Color.parseColor("#4E1808")
-
     private val cardRadiusDp = 18f
     private val buttonRadiusDp = 16f
 
@@ -227,9 +231,15 @@ class PlayWorkoutActivity : AppCompatActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        // A transparent navigation bar still gets the system's contrast scrim on three-button
+        // devices, which reads as a strip a shade darker than the screen behind it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
 
         binding = ActivityPlayWorkoutBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        Sounds.warm(this)
         if (savedInstanceState != null) RotationFade.fadeIn(this) else RotationFade.discard()
 
         val content = binding.playContent
@@ -248,8 +258,6 @@ class PlayWorkoutActivity : AppCompatActivity() {
         )
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.statusBarScrim.layoutParams.height = bars.top
-            binding.statusBarScrim.requestLayout()
             content.setPadding(
                 basePadding[0] + bars.left,
                 basePadding[1] + bars.top,
@@ -262,6 +270,15 @@ class PlayWorkoutActivity : AppCompatActivity() {
                 overlayBasePadding[2] + bars.right,
                 overlayBasePadding[3] + bars.bottom
             )
+            // The landscape close X is pinned to the design's screen position, and the content it
+            // lives in is already inset by the system bars, so take that inset back out of its
+            // margins instead of letting it push the X down onto the ring.
+            if (isLandscape()) {
+                val closeParams = binding.closeButton.layoutParams as FrameLayout.LayoutParams
+                closeParams.marginStart = (dp(CLOSE_START_DP) - bars.left).coerceAtLeast(0)
+                closeParams.topMargin = (dp(CLOSE_TOP_DP) - bars.top).coerceAtLeast(0)
+                binding.closeButton.layoutParams = closeParams
+            }
             insets
         }
 
@@ -277,20 +294,31 @@ class PlayWorkoutActivity : AppCompatActivity() {
             loaded.name.ifBlank { getString(R.string.new_workout_default) }
 
         viewModel.start(loaded, SystemClock.elapsedRealtime())
+        // Opening (or rotating into) a run that already moved on must not replay its cues.
+        viewModel.snapshot()?.let { state ->
+            cuedIndex = state.index
+            completionCued = state.finished
+        }
 
-        binding.closeButton.setOnClickListener { finish() }
+        // The cross stays silent: it either opens the prompt (which has its own cue) or closes.
+        binding.closeButton.setOnClickListener {
+            if (viewModel.isRunning) confirmEndWorkout() else finish()
+        }
         binding.pauseButton.setOnClickListener {
+            Sounds.play(this, Cue.CLICK)
             viewModel.togglePause()
             renderFrame()
             startTicker()
         }
         binding.skipButton.setOnClickListener {
+            Sounds.play(this, Cue.CLICK)
             viewModel.skip()
             startTicker()
             renderFrame()
         }
         binding.nextStepsScroll.setOnScrollChangeListener { _, _, _, _, _ -> updateNextStepsFade() }
         binding.previousButton.setOnClickListener {
+            Sounds.play(this, Cue.CLICK)
             viewModel.previous()
             startTicker()
             renderFrame()
@@ -298,10 +326,20 @@ class PlayWorkoutActivity : AppCompatActivity() {
         // A short scale dip while a transport control is held, easing back on release.
         listOf(binding.previousButton, binding.pauseButton, binding.skipButton)
             .forEach { pressScale(it) }
-        binding.completePanel.completeDone.setOnClickListener { finish() }
+        // The completion screen's buttons dip too, less deeply because they are wide.
+        listOf(binding.completePanel.completeDone, binding.completePanel.completeRepeat)
+            .forEach { pressScale(it, WIDE_PRESS_SCALE) }
+        binding.completePanel.completeDone.setOnClickListener {
+            Sounds.play(this, Cue.CLICK)
+            finish()
+        }
         binding.completePanel.completeRepeat.setOnClickListener {
+            Sounds.play(this, Cue.CLICK)
             val current = workout ?: return@setOnClickListener
             viewModel.restart(current, SystemClock.elapsedRealtime())
+            // The new run starts at step 0, which is its own cue-free start.
+            cuedIndex = 0
+            completionCued = false
             renderKey = Long.MIN_VALUE
             startTicker()
             renderFrame()
@@ -344,6 +382,29 @@ class PlayWorkoutActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    /**
+     * Ends the run only after a yes. Asking puts the workout on hold: the screen turns the paused
+     * amber, and it stays paused after the prompt closes until the user starts it again.
+     */
+    private fun confirmEndWorkout() {
+        if (!viewModel.isPaused) {
+            viewModel.togglePause()
+            renderFrame()
+        }
+        binding.root.removeCallbacks(ticker)
+        // The prompt carries its own cue, so the tap itself stays silent.
+        Sounds.play(this, Cue.PROMPT)
+        ConfirmDialog.show(
+            context = this,
+            message = getString(R.string.end_workout_message),
+            confirmLabel = getString(R.string.end_workout),
+            cancelLabel = getString(R.string.keep_going)
+        ) {
+            Sounds.play(this, Cue.CLOSE_WORKOUT)
+            finish()
+        }
+    }
+
     private fun startTicker() {
         binding.root.removeCallbacks(ticker)
         // Re-anchor the clock here: the ticker is stopped while paused, so the
@@ -374,6 +435,18 @@ class PlayWorkoutActivity : AppCompatActivity() {
         val paused = state.paused
         val finished = state.finished
 
+        // A cue as the run moves on, and the completion sound once at the end. The last step
+        // into the finish carries only the completion sound.
+        if (finished) {
+            if (!completionCued && state.stepCount > 0) {
+                completionCued = true
+                Sounds.play(this, Cue.WORKOUT_DONE)
+            }
+        } else if (state.index > cuedIndex) {
+            cuedIndex = state.index
+            Sounds.play(this, Cue.STEP_DONE)
+        }
+
         val screen = brightScreenFor(type, paused)
 
         // Colour theme changes (a new step type, or pausing) fade the old frame into the new one.
@@ -387,12 +460,8 @@ class PlayWorkoutActivity : AppCompatActivity() {
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(screen.top, screen.bottom)
         )
-        // The header is the screen, not a lighter strip.
-        binding.statusBarScrim.setBackgroundColor(screen.top)
         // The close icon matches the workout name, not a separate ink.
-        binding.closeButton.setColorFilter(
-            if (isLandscape()) landscapeCloseInk else screen.closeInk
-        )
+        binding.closeButton.setColorFilter(screen.closeInk)
         binding.workoutName.setTextColor(screen.titleInk)
 
         binding.stepCount.text = if (state.stepCount == 0) {
@@ -467,7 +536,6 @@ class PlayWorkoutActivity : AppCompatActivity() {
         val current = workout ?: return
 
         binding.playRoot.setBackgroundColor(brightTop)
-        binding.statusBarScrim.setBackgroundColor(brightTop)
         binding.completePanel.root.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(brightTop, brightBottom)
@@ -572,14 +640,14 @@ class PlayWorkoutActivity : AppCompatActivity() {
     }
 
     /** Press feedback for the round controls: a small dip on touch-down, back on release. */
-    private fun pressScale(view: View) {
+    private fun pressScale(view: View, scale: Float = PRESS_SCALE) {
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> if (v.isEnabled) {
                     v.animate().cancel()
                     v.animate()
-                        .scaleX(PRESS_SCALE)
-                        .scaleY(PRESS_SCALE)
+                        .scaleX(scale)
+                        .scaleY(scale)
                         .setDuration(PRESS_IN_MS)
                         .setInterpolator(DecelerateInterpolator())
                         .start()
@@ -655,7 +723,16 @@ class PlayWorkoutActivity : AppCompatActivity() {
         if (rowsChanged && show) binding.nextSteps.post { sizeNextStepsClip() }
     }
 
-    /** The clip is exactly four rows tall; anything further down is reached by scrolling. */
+    /** How tall the clip may grow inside its section without pushing the controls down. */
+    private fun clipRoom(): Int {
+        val area = binding.nextStepsArea
+        if (area.height <= 0) return 0
+        val caption = binding.nextCaption.height
+        val margin = (binding.nextStepsClip.layoutParams as ViewGroup.MarginLayoutParams).topMargin
+        return (area.height - caption - margin).coerceAtLeast(0)
+    }
+
+    /** The clip is at most four rows tall; anything further down is reached by scrolling. */
     private fun sizeNextStepsClip() {
         val container = binding.nextSteps
         val clip = binding.nextStepsClip
@@ -663,7 +740,7 @@ class PlayWorkoutActivity : AppCompatActivity() {
         // Before the first layout pass the rows have no width to measure against; try again once
         // they do instead of leaving the clip and the fade at their initial state. A one-shot
         // listener rather than a repost, so a list that never gets a width cannot loop.
-        if (width == 0) {
+        if (width == 0 || clipRoom() <= 0) {
             container.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
                 override fun onLayoutChange(
                     v: View,
@@ -688,13 +765,18 @@ class PlayWorkoutActivity : AppCompatActivity() {
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
+        // Only as many whole rows as the section has room for: a row cut through the middle at
+        // the clip's edge reads as a clipped list rather than one that scrolls.
+        val room = clipRoom()
         var rows = 0
         var height = 0
         for (index in 0 until container.childCount) {
             val child = container.getChildAt(index)
+            val isRow = child.tag != TAG_SEPARATOR
+            if (isRow && rows > 0 && room > 0 && height + child.measuredHeight > room) break
             height += child.measuredHeight
             // Separators carry a tag, so they never count as one of the visible rows.
-            if (child.tag != TAG_SEPARATOR) rows++
+            if (isRow) rows++
             if (rows == NEXT_VISIBLE_ROWS) break
         }
         // A one-pixel measurement wobble would make the clip's bottom edge, and the fade above
@@ -1002,6 +1084,8 @@ class PlayWorkoutActivity : AppCompatActivity() {
         private const val FRAME_INTERVAL_MS = 16L
         private const val NEXT_TEXT_SIZE_SP = 22f
         private const val NEXT_CAPTION_SP = 25f
+        private const val CLOSE_START_DP = 26
+        private const val CLOSE_TOP_DP = 58
         private const val NEXT_ICON_DP = 16
         private const val NEXT_DURATION_WIDTH_DP = 52
         private const val NEXT_NAME_COLUMN_DP = 140
@@ -1019,6 +1103,7 @@ class PlayWorkoutActivity : AppCompatActivity() {
         private const val PAUSED_TEXT_SHADOW_RADIUS_DP = 2
         private const val PAUSED_TEXT_SHADOW_DY_DP = 1
         private const val PRESS_SCALE = 0.92f
+        private const val WIDE_PRESS_SCALE = 0.96f
         private const val PRESS_IN_MS = 90L
         private const val PRESS_OUT_MS = 160L
         private const val THEME_FADE_MS = 140L

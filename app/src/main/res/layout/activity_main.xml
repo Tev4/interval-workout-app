@@ -41,10 +41,18 @@
                     tools:listitem="@layout/item_workout" />
             </FrameLayout>
 
+            <View
+                android:id="@+id/footerDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/border" />
+
+            <!-- The footer is the edit screen's Save band: surface, hairline above, button below. -->
             <FrameLayout
                 android:id="@+id/footerBar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@color/surface_edit"
                 android:paddingStart="16dp"
                 android:paddingTop="16dp"
                 android:paddingEnd="16dp"
@@ -75,7 +83,8 @@
             android:id="@+id/emptyState"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="56dp"
             android:gravity="center"
             android:orientation="vertical"
             android:padding="32dp"

@@ -32,6 +32,8 @@ object ConfirmDialog {
     private const val ON_DANGER = 0xFFFFF3F2.toInt()
     private const val SCRIM = 0xFF0E1013.toInt()
     private const val SCRIM_ALPHA = 0.7f
+    /** The widest a prompt gets; a phone-width screen lands exactly here. */
+    private const val PROMPT_MAX_WIDTH_DP = 360
 
     /** Set the typeface once; the platform medium weight matches the design's 500/600 labels. */
     private val buttonFace: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
@@ -41,6 +43,7 @@ object ConfirmDialog {
         message: String,
         confirmLabel: String,
         cancelLabel: String,
+        onDismiss: (() -> Unit)? = null,
         onConfirm: () -> Unit
     ) {
         val density = context.resources.displayMetrics.density
@@ -151,6 +154,7 @@ object ConfirmDialog {
                 Blur.level(content, t)
             }
             dialog.setOnDismissListener {
+                onDismiss?.invoke()
                 Blur.ramp(content, 1f, 0f, onFrame = { t ->
                     scrim?.alpha = t * SCRIM_ALPHA
                     Blur.level(content, t)
@@ -159,6 +163,10 @@ object ConfirmDialog {
                     Blur.clear(content)
                 })
             }
+        }
+
+        if (activity == null || content == null) {
+            dialog.setOnDismissListener { onDismiss?.invoke() }
         }
 
         dialog.setContentView(root)
@@ -175,8 +183,12 @@ object ConfirmDialog {
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setDimAmount(0f)
         }
+        // One prompt size on every screen: the portrait width, centred in landscape too, so the
+        // panel never stretches across a wide screen.
+        val metrics = context.resources.displayMetrics
+        val maxWidthPx = (PROMPT_MAX_WIDTH_DP * metrics.density).toInt()
         dialog.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            minOf(metrics.widthPixels, maxWidthPx),
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
     }

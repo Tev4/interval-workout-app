@@ -98,14 +98,15 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="16dp">
+            android:paddingEnd="16dp">
 
         <FrameLayout
             android:id="@+id/intervalListWrap"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
+            <!-- The bottom padding keeps the last row clear of the + button (56dp + its 16dp
+                 margin), so a card hidden behind it can always be scrolled up and edited. -->
             <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/intervalList"
             android:layout_width="match_parent"
@@ -113,6 +114,7 @@
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:paddingTop="8dp"
+            android:paddingBottom="72dp"
             tools:listitem="@layout/item_interval" />
         </FrameLayout>
 
@@ -153,6 +155,7 @@
                 android:layout_height="56dp"
                 android:layout_gravity="bottom|end"
                 android:layout_marginEnd="4dp"
+                android:layout_marginBottom="16dp"
                 android:background="@drawable/bg_add_fab"
                 android:clickable="true"
                 android:contentDescription="@string/add_step"
@@ -384,6 +387,7 @@
                     android:textSize="15sp" />
 
                 <FrameLayout
+                    android:id="@+id/addStepWorkRestFab"
                     android:layout_width="56dp"
                     android:layout_height="56dp"
                     android:layout_marginStart="8dp"

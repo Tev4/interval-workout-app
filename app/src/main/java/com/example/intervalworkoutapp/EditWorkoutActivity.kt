@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -47,11 +48,13 @@ import com.example.intervalworkoutapp.ui.Blur
 import com.example.intervalworkoutapp.ui.CardFade
 import com.example.intervalworkoutapp.ui.CardLift
 import com.example.intervalworkoutapp.ui.ConfirmDialog
+import com.example.intervalworkoutapp.ui.Cue
 import com.example.intervalworkoutapp.ui.Palette
 import com.example.intervalworkoutapp.ui.Popups
 import com.example.intervalworkoutapp.ui.RotationFade
 import com.example.intervalworkoutapp.ui.RubberBandOverScroll
 import com.example.intervalworkoutapp.ui.Shapes
+import com.example.intervalworkoutapp.ui.Sounds
 import com.example.intervalworkoutapp.ui.addGridSpacing
 import com.example.intervalworkoutapp.util.TimeFormat
 
@@ -64,6 +67,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     private var workout: Workout? = null
     /** The workout as it was opened, so backing out can tell whether anything changed. */
     private var original: Workout? = null
+    /** A workout that has never been stored: saving it creates it, so Save always applies. */
+    private var unsavedNewWorkout = false
     private var accent = 0
     private var suppressNameCallback = false
 
@@ -87,6 +92,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         binding = ActivityEditWorkoutBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        Sounds.warm(this)
         if (savedInstanceState != null) RotationFade.fadeIn(this) else RotationFade.discard()
 
         val saveRowBaseTop = binding.saveRow.paddingTop
@@ -128,6 +134,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         val newName = intent.getStringExtra(EXTRA_NEW_NAME)
         val loaded = if (newName != null) {
             // A new workout lives only in this screen until Save, so backing out leaves no record.
+            unsavedNewWorkout = true
             newWorkout(newName, intent.getStringExtra(EXTRA_NEW_COLOR).orEmpty())
         } else {
             intent.getStringExtra(EXTRA_WORKOUT_ID)
@@ -163,9 +170,21 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         binding.intervalList.itemAnimator = null
         setUpDragAndDrop()
 
-        binding.backButton.setOnClickListener { confirmDiscard() }
-        binding.saveButton.setOnClickListener { saveAndFinish() }
-        binding.addIntervalButton.setOnClickListener { openAddStepMenu() }
+        // The discard prompt has its own cue, so the tap stays silent when one will appear.
+        binding.backButton.setOnClickListener {
+            if (!hasUnsavedChanges()) playTap()
+            confirmDiscard()
+        }
+        binding.saveButton.setOnClickListener {
+            Sounds.play(this, Cue.SAVE_WORKOUT)
+            saveAndFinish()
+        }
+        // A different cue from a tap: the + opens the step types.
+        binding.addIntervalButton.setOnClickListener {
+            Sounds.play(this, Cue.ADD_STEP)
+            openAddStepMenu()
+        }
+        pressScale(binding.addIntervalButton)
         binding.addStepScrim.setOnClickListener { closeAddStepMenu() }
         binding.editScrim.setOnClickListener {
             sheetPopup?.dismiss()
@@ -174,23 +193,30 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         binding.swatchLift.setOnClickListener { pickerPopup?.dismiss() }
 
         binding.addStepPrepare.setOnClickListener {
+            playTap()
             closeAddStepMenu()
             addStep(IntervalType.PREPARE, grow = true)
         }
         binding.addStepWork.setOnClickListener {
+            playTap()
             closeAddStepMenu()
             addStep(IntervalType.WORKOUT, grow = true)
         }
         binding.addStepRest.setOnClickListener {
+            playTap()
             closeAddStepMenu()
             addStep(IntervalType.REST, grow = true)
         }
         binding.addStepWorkRest.setOnClickListener {
+            playTap()
             closeAddStepMenu()
             addWorkAndRest()
         }
 
-        binding.swatchButton.setOnClickListener { showColorPicker() }
+        binding.swatchButton.setOnClickListener {
+            playTap()
+            showColorPicker()
+        }
 
         binding.nameField.doAfterTextChanged { text ->
             if (suppressNameCallback) return@doAfterTextChanged
@@ -198,6 +224,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             val name = text?.toString().orEmpty()
             if (name == current.name) return@doAfterTextChanged
             workout = current.copy(name = name)
+            refreshSaveState()
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -235,10 +262,13 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         binding.swatchButton.background = Shapes.rounded(accent, 11f, 2f, Palette.outline(accent))
         binding.saveButton.setBackgroundResource(R.drawable.bg_save)
         binding.saveButton.setTextColor(Palette.addInk)
+        refreshSaveState()
 
         adapter.submit(current.intervals)
         binding.emptyState.isVisible = current.intervals.isEmpty()
-        binding.intervalList.post { CardFade.update(binding.intervalList) }
+        // Rows rebind with a plain alpha, so the fades have to be back on before the frame that
+        // shows them; a posted update would leave one frame with every card fully solid.
+        binding.intervalList.doOnPreDraw { CardFade.update(binding.intervalList) }
     }
 
     /** Graphite chrome: the workout's colour lives in its cards, not in the screen frame. */
@@ -259,6 +289,9 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 Shapes.rounded(Palette.editSurface, 19f, 1f, Palette.editHairline)
         }
         binding.addIntervalButton.background =
+            Shapes.circleGradient(Palette.addStart, Palette.addEnd)
+        // The open menu's own + is the same button, so it has to carry the same gradient.
+        binding.addStepWorkRestFab.background =
             Shapes.circleGradient(Palette.addStart, Palette.addEnd)
         (binding.addIntervalButton.getChildAt(0) as? ImageView)
             ?.setColorFilter(Palette.addInk)
@@ -300,6 +333,16 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             current.intervals.size,
             TimeFormat.clock(current.totalSeconds)
         )
+    }
+
+    /**
+     * Save only lights up when there is something to keep: a new workout always, an existing one
+     * only once it has been changed.
+     */
+    private fun refreshSaveState() {
+        val savable = unsavedNewWorkout || hasUnsavedChanges()
+        binding.saveButton.isEnabled = savable
+        binding.saveButton.alpha = if (savable) 1f else SAVE_DISABLED_ALPHA
     }
 
     private fun update(transform: (Workout) -> Workout) {
@@ -359,6 +402,11 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         val value = seconds.coerceIn(MIN_STEP_SECONDS, MAX_STEP_SECONDS)
         lastDurations[interval.type] = value
         update { it.withInterval(index) { step -> step.withDuration(value) } }
+        // The change rebinds the row, so the flash has to start on the button that replaces it.
+        binding.intervalList.post {
+            (binding.intervalList.findViewHolderForAdapterPosition(index) as? IntervalAdapter.Holder)
+                ?.flashStepButton(increase = value > interval.durationSeconds)
+        }
     }
 
     override fun onDragStart(holder: RecyclerView.ViewHolder) {
@@ -425,6 +473,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         }
 
         typeButton.setOnClickListener {
+            playTap()
             showTypeDropdown(typeButton, selected) { type ->
                 selected = type
                 paint()
@@ -502,6 +551,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                     dp(40)
                 ).apply { topMargin = if (index == 0) 0 else dp(2) }
                 setOnClickListener {
+                    playTap()
                     anchor.setText(name)
                     anchor.setSelection(name.length)
                     hideNameSuggestions()
@@ -596,6 +646,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 setPadding(dp(10), 0, 0, 0)
             })
             row.setOnClickListener {
+                playTap()
                 popup?.dismiss()
                 onPick(type)
             }
@@ -628,18 +679,22 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         var popup: PopupWindow? = null
         view.findViewById<View>(R.id.menuAddAbove).setOnClickListener {
+            playTap()
             popup?.dismiss()
             addStep(IntervalType.WORKOUT, index)
         }
         view.findViewById<View>(R.id.menuAddBelow).setOnClickListener {
+            playTap()
             popup?.dismiss()
             addStep(IntervalType.WORKOUT, index + 1)
         }
         view.findViewById<View>(R.id.menuDuplicate).setOnClickListener {
+            playTap()
             popup?.dismiss()
             showDuplicateValues(index, anchor)
         }
         view.findViewById<View>(R.id.menuDelete).setOnClickListener {
+            playTap()
             popup?.dismiss()
             update { it.removeInterval(index) }
         }
@@ -691,6 +746,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         CardLift.show(binding.root, binding.content, anchor, ContextCompat.getColor(this, R.color.scrim))
         var popup: PopupWindow? = null
         apply.setOnClickListener {
+            playTap()
             popup?.dismiss()
             duplicateValuesInto(
                 index = index,
@@ -699,7 +755,10 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 sameTypeOnly = scope.checkedRadioButtonId == R.id.dupSameType
             )
         }
-        view.findViewById<View>(R.id.dupCancel).setOnClickListener { popup?.dismiss() }
+        view.findViewById<View>(R.id.dupCancel).setOnClickListener {
+            playTap()
+            popup?.dismiss()
+        }
         popup = Popups.showBelow(
             anchor,
             view,
@@ -755,20 +814,35 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             R.id.swatch8Check, R.id.swatch9Check, R.id.swatch10Check, R.id.swatch11Check
         )
 
+        var selected = selectedColor
+        val paintSelection = {
+            cellIds.forEachIndexed { index, cellId ->
+                val color = Palette.swatches[index]
+                val selectedSwatch = color == selected
+                view.findViewById<View>(cellId).background = Shapes.rounded(
+                    color,
+                    11f,
+                    if (selectedSwatch) 2f else 0f,
+                    SWATCH_SELECTED_STROKE
+                )
+                view.findViewById<View>(checkIds[index]).isVisible = selectedSwatch
+            }
+        }
+        paintSelection()
+
         cellIds.forEachIndexed { index, cellId ->
             val color = Palette.swatches[index]
-            val cell = view.findViewById<View>(cellId)
-            val selectedSwatch = color == selectedColor
-            cell.background = Shapes.rounded(
-                color,
-                11f,
-                if (selectedSwatch) 2f else 0f,
-                SWATCH_SELECTED_STROKE
-            )
-            view.findViewById<View>(checkIds[index]).isVisible = selectedSwatch
-            cell.setOnClickListener {
-                pickerPopup?.dismiss()
-                update { it.copy(color = Palette.hex(color)) }
+            view.findViewById<View>(cellId).setOnClickListener {
+                playTap()
+                // The picker stays open, so another colour can be tried without reopening it;
+                // an outside tap or the swatch closes it.
+                if (color != selected) {
+                    selected = color
+                    paintSelection()
+                    update { it.copy(color = Palette.hex(color)) }
+                    // The header swatch follows the new colour under the scrim.
+                    showSwatchLift()
+                }
             }
         }
 
@@ -821,7 +895,40 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
     // region add-step overlay
 
+    /** Press feedback for the round add button: a small dip on touch-down, back on release. */
+    private fun pressScale(view: View) {
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> if (v.isEnabled) {
+                    v.animate().cancel()
+                    v.animate()
+                        .scaleX(PRESS_SCALE)
+                        .scaleY(PRESS_SCALE)
+                        .setDuration(PRESS_IN_MS)
+                        .setInterpolator(DecelerateInterpolator())
+                        .start()
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().cancel()
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(PRESS_OUT_MS)
+                        .setInterpolator(DecelerateInterpolator())
+                        .start()
+                }
+            }
+            false
+        }
+    }
+
     private fun openAddStepMenu() {
+        // The press dip is still easing back when the click arrives, and the + on-screen rect
+        // includes that scale, so settle it first or the overlay's + lands a few dp off.
+        binding.addIntervalButton.animate().cancel()
+        binding.addIntervalButton.scaleX = 1f
+        binding.addIntervalButton.scaleY = 1f
         val location = IntArray(2)
         binding.addIntervalButton.getLocationOnScreen(location)
         addButtonCenter.set(
@@ -880,8 +987,24 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     /** Each option pill unfolds out of the + button, expanding up and to the left. */
     private fun growOptionsFromAddButton() {
         if (!binding.addStepOverlay.isVisible) return
+        // The Work & Rest row sits exactly on the + and carries the + itself, so scaling it read as
+        // the + shrinking and regrowing; it stays full size and only its label unfurls to the left.
+        binding.addStepWorkRest.animate().cancel()
+        binding.addStepWorkRest.alpha = 1f
+        val anchorLabel = binding.pillWorkRest
+        anchorLabel.animate().cancel()
+        if (anchorLabel.width > 0) {
+            anchorLabel.pivotX = anchorLabel.width.toFloat()
+            anchorLabel.pivotY = anchorLabel.height / 2f
+            anchorLabel.scaleX = ANCHOR_LABEL_START_SCALE
+            anchorLabel.animate()
+                .scaleX(1f)
+                .setDuration(ANCHOR_LABEL_GROW_MS)
+                .setInterpolator(DecelerateInterpolator(1.6f))
+                .start()
+        }
         // Bottom row first: the options unfold upwards from the + itself.
-        val pills = addStepOptions()
+        val pills = addStepOptions().filterNot { it.id == R.id.addStepWorkRest }
         pills.forEachIndexed { index, pill ->
             pill.animate().cancel()
             if (pill.width == 0) {
@@ -918,6 +1041,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             pill.translationY = 0f
             pill.alpha = 1f
         }
+        binding.pillWorkRest.animate().cancel()
+        binding.pillWorkRest.scaleX = 1f
         binding.addIntervalButton.isVisible = true
         Blur.ramp(binding.content, 1f, 0f, onFrame = { t ->
             binding.addStepScrim.alpha = t
@@ -997,17 +1122,24 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     }
 
     /** The back arrow never saves: it only leaves after the changes are discarded. */
+    /** Every tap sounds the same; the + and the prompts have cues of their own. */
+    private fun playTap() = Sounds.play(this, Cue.CLICK)
+
     private fun confirmDiscard() {
         if (!hasUnsavedChanges()) {
             finish()
             return
         }
+        Sounds.play(this, Cue.PROMPT)
         ConfirmDialog.show(
             context = this,
             message = getString(R.string.unsaved_message),
             confirmLabel = getString(R.string.discard),
             cancelLabel = getString(R.string.keep_editing)
-        ) { finish() }
+        ) {
+            Sounds.play(this, Cue.CONFIRM_DESTRUCTIVE)
+            finish()
+        }
     }
 
     private fun hasUnsavedChanges(): Boolean {
@@ -1026,6 +1158,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         private const val EXTRA_WORKOUT_ID = "com.example.intervalworkoutapp.extra.WORKOUT_ID"
         private const val EXTRA_NEW_NAME = "com.example.intervalworkoutapp.extra.NEW_NAME"
         private const val EXTRA_NEW_COLOR = "com.example.intervalworkoutapp.extra.NEW_COLOR"
+        private const val SAVE_DISABLED_ALPHA = 0.45f
 
         private const val NEW_PREPARE_SECONDS = 10
         private const val NEW_WORK_SECONDS = 30
@@ -1040,6 +1173,12 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         private const val OPTION_START_SCALE = 0.25f
         private const val OPTION_GROW_MS = 280L
         private const val OPTION_STAGGER_MS = 45L
+        private const val ANCHOR_LABEL_START_SCALE = 0f
+        private const val ANCHOR_LABEL_GROW_MS = 200L
+
+        private const val PRESS_SCALE = 0.92f
+        private const val PRESS_IN_MS = 90L
+        private const val PRESS_OUT_MS = 160L
 
         fun intent(context: Context, workoutId: String): Intent =
             Intent(context, EditWorkoutActivity::class.java)

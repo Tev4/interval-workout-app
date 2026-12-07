@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- The same ring and play mark in one colour, for themed icons. -->
+    <path
+        android:pathData="M54.00,30.48 A23.52,23.52 0 0,1 75.11,43.62"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.95"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M77.52,54.01 A23.52,23.52 0 0,1 64.38,75.11"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.95"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M53.99,77.52 A23.52,23.52 0 0,1 32.89,64.37"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.95"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M30.48,53.98 A23.52,23.52 0 0,1 43.63,32.88"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.95"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M50.66,45.98 L50.66,62.02 L63.36,54.00 Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.94"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

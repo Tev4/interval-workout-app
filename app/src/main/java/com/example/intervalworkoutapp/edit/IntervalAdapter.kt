@@ -5,7 +5,9 @@ import android.content.res.ColorStateList
 import android.text.Editable
 import android.text.TextWatcher
 import android.content.res.Configuration
+import android.animation.ValueAnimator
 import android.graphics.PointF
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -18,8 +20,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.intervalworkoutapp.databinding.ItemIntervalBinding
 import com.example.intervalworkoutapp.model.Interval
 import com.example.intervalworkoutapp.model.IntervalType
+import com.example.intervalworkoutapp.ui.Cue
 import com.example.intervalworkoutapp.ui.Palette
 import com.example.intervalworkoutapp.ui.Shapes
+import com.example.intervalworkoutapp.ui.Sounds
 import com.example.intervalworkoutapp.util.TimeFormat
 import kotlin.math.roundToInt
 
@@ -161,6 +165,70 @@ class IntervalAdapter(private val listener: Listener) :
                     }
                 }
             })
+            // A short dip on the +/- buttons, like the play screen's controls. The white flash
+            // itself is driven from the duration change, so it can't fire twice for one tap.
+            pressDip(binding.decreaseButton, roundLeft = true)
+            pressDip(binding.increaseButton, roundLeft = false)
+        }
+
+        /**
+         * Press feedback for a +/- button: the icon dips slightly while a finger is on it. The
+         * flash layer only rounds its outer corners, so it fills the stepper's rounded end cap
+         * instead of showing square corners of the stepper inside it.
+         */
+        private fun pressDip(view: View, roundLeft: Boolean) {
+            val radius = FLASH_RADIUS_DP
+            view.background = Shapes.roundedCorners(
+                0xFFFFFFFF.toInt(),
+                if (roundLeft) radius else 0f,
+                if (roundLeft) 0f else radius,
+                if (roundLeft) 0f else radius,
+                if (roundLeft) radius else 0f
+            ).apply { alpha = 0 }
+
+            view.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        v.animate().cancel()
+                        v.animate()
+                            .scaleX(PRESS_SCALE)
+                            .scaleY(PRESS_SCALE)
+                            .setDuration(PRESS_IN_MS)
+                            .setInterpolator(DecelerateInterpolator())
+                            .start()
+                    }
+
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.animate().cancel()
+                        v.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(PRESS_OUT_MS)
+                            .setInterpolator(DecelerateInterpolator())
+                            .start()
+                    }
+                }
+                false
+            }
+        }
+
+        private var flashAnimator: ValueAnimator? = null
+
+        /**
+         * Flashes this row's +/- button. Called after a duration change has rebound the list, so
+         * the flash runs on the button that is actually on screen.
+         */
+        fun flashStepButton(increase: Boolean) {
+            val view = if (increase) binding.increaseButton else binding.decreaseButton
+            val flash = view.background as? GradientDrawable ?: return
+            flashAnimator?.cancel()
+            flash.alpha = FLASH_ALPHA
+            flashAnimator = ValueAnimator.ofInt(FLASH_ALPHA, 0).apply {
+                duration = FLASH_OUT_MS
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { flash.alpha = it.animatedValue as Int }
+                start()
+            }
         }
 
         fun bind(interval: Interval, position: Int) {
@@ -229,29 +297,38 @@ class IntervalAdapter(private val listener: Listener) :
             }
             // A tap selects the whole time so typing replaces it.
             binding.durationText.setOnClickListener {
+                Sounds.play(binding.root.context, Cue.CLICK)
                 binding.durationText.selectAll()
             }
 
             binding.decreaseButton.setOnClickListener {
+                Sounds.play(binding.root.context, Cue.CLICK)
                 val index = absoluteAdapterPosition
                 finishTyping()
                 val latest = items.getOrNull(index) ?: return@setOnClickListener
                 listener.onDurationChanged(index, latest.durationSeconds - STEP_SECONDS)
             }
             binding.increaseButton.setOnClickListener {
+                Sounds.play(binding.root.context, Cue.CLICK)
                 val index = absoluteAdapterPosition
                 finishTyping()
                 val latest = items.getOrNull(index) ?: return@setOnClickListener
                 listener.onDurationChanged(index, latest.durationSeconds + STEP_SECONDS)
             }
             binding.nameBlock.setOnClickListener {
+                Sounds.play(binding.root.context, Cue.CLICK)
                 listener.onEditStep(position, binding.root)
             }
             binding.intervalMenuButton.setOnClickListener {
+                Sounds.play(binding.root.context, Cue.CLICK)
                 listener.onStepMenu(position, binding.root)
             }
-            binding.dragHandle.setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Dragging starts anywhere in the handle's column, so the whole height of the card
+            // above and below the dots can be grab. Other touches still reach the controls.
+            binding.root.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                    event.x <= binding.dragHandle.right
+                ) {
                     listener.onDragStart(this)
                 }
                 false
@@ -300,5 +377,13 @@ class IntervalAdapter(private val listener: Listener) :
         private const val GROW_SCALE = 0.35f
         private const val GROW_DURATION = 300L
         private const val GROW_STAGGER = 80L
+
+        private const val PRESS_SCALE = 0.85f
+        private const val PRESS_IN_MS = 90L
+        private const val PRESS_OUT_MS = 160L
+
+        private const val FLASH_ALPHA = 0x66
+        private const val FLASH_RADIUS_DP = 10f
+        private const val FLASH_OUT_MS = 320L
     }
 }

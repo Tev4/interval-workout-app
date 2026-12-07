@@ -30,8 +30,10 @@ import com.example.intervalworkoutapp.ui.ConfirmDialog
 import com.example.intervalworkoutapp.ui.Palette
 import com.example.intervalworkoutapp.ui.Popups
 import com.example.intervalworkoutapp.ui.RotationFade
+import com.example.intervalworkoutapp.ui.Cue
 import com.example.intervalworkoutapp.ui.RubberBandOverScroll
 import com.example.intervalworkoutapp.ui.Shapes
+import com.example.intervalworkoutapp.ui.Sounds
 import com.example.intervalworkoutapp.ui.addGridSpacing
 
 class MainActivity : AppCompatActivity() {
@@ -41,9 +43,16 @@ class MainActivity : AppCompatActivity() {
     private var cardsAnimated = false
 
     private val adapter = WorkoutAdapter(
-        onOpen = { workout -> startActivity(EditWorkoutActivity.intent(this, workout.id)) },
-        onPlay = { workout -> startActivity(PlayWorkoutActivity.intent(this, workout.id)) },
+        onOpen = { workout ->
+            Sounds.play(this, Cue.CLICK)
+            startActivity(EditWorkoutActivity.intent(this, workout.id))
+        },
+        onPlay = { workout ->
+            Sounds.play(this, Cue.CLICK)
+            startActivity(PlayWorkoutActivity.intent(this, workout.id))
+        },
         onMenu = { workout, anchor, cardColor ->
+            Sounds.play(this, Cue.CLICK)
             showWorkoutMenu(workout, anchor, cardColor)
         },
         onDragStart = { holder -> touchHelper.startDrag(holder) }
@@ -58,6 +67,7 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        Sounds.warm(this)
         if (savedInstanceState != null) {
             // A turn must not replay the opening animation under the cross-fade.
             cardsAnimated = savedInstanceState.getBoolean(KEY_CARDS_ANIMATED)
@@ -66,11 +76,21 @@ class MainActivity : AppCompatActivity() {
             RotationFade.discard()
         }
 
+        val footerPadTop = binding.footerBar.paddingTop
+        val footerPadBottom = binding.footerBar.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             binding.statusBarScrim.layoutParams.height = bars.top
             binding.statusBarScrim.requestLayout()
-            binding.content.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            // The footer paints behind the navigation bar, exactly like the edit screen's Save
+            // band, so the surface reaches the bottom edge.
+            binding.content.setPadding(bars.left, bars.top, bars.right, 0)
+            binding.footerBar.setPadding(
+                binding.footerBar.paddingLeft,
+                footerPadTop,
+                binding.footerBar.paddingRight,
+                bars.bottom + footerPadBottom
+            )
             insets
         }
 
@@ -91,7 +111,10 @@ class MainActivity : AppCompatActivity() {
             1f,
             Palette.homeHairline
         )
-        binding.newWorkoutButton.setOnClickListener { createWorkout() }
+        binding.newWorkoutButton.setOnClickListener {
+            Sounds.play(this, Cue.NEW_WORKOUT)
+            createWorkout()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -225,14 +248,17 @@ class MainActivity : AppCompatActivity() {
         var popup: PopupWindow? = null
 
         view.findViewById<View>(R.id.menuEdit).setOnClickListener {
+            Sounds.play(this, Cue.CLICK)
             popup?.dismiss()
             startActivity(EditWorkoutActivity.intent(this, workout.id))
         }
         view.findViewById<View>(R.id.menuDuplicate).setOnClickListener {
+            Sounds.play(this, Cue.CLICK)
             popup?.dismiss()
             WorkoutRepository.duplicate(this, workout.id)
             refresh()
         }
+        // A prompt carries its own cue, so the row itself stays silent for Delete.
         view.findViewById<View>(R.id.menuDelete).setOnClickListener {
             popup?.dismiss()
             confirmDelete(workout)
@@ -253,12 +279,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmDelete(workout: Workout) {
+        Sounds.play(this, Cue.PROMPT)
         ConfirmDialog.show(
             context = this,
             message = getString(R.string.delete_workout_message),
             confirmLabel = getString(R.string.delete),
             cancelLabel = getString(R.string.cancel)
         ) {
+            Sounds.play(this, Cue.CONFIRM_DESTRUCTIVE)
             WorkoutRepository.delete(this, workout.id)
             refresh()
         }

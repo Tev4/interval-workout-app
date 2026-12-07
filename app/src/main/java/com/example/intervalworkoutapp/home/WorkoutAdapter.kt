@@ -4,6 +4,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import androidx.recyclerview.widget.RecyclerView
 import com.example.intervalworkoutapp.R
 import com.example.intervalworkoutapp.databinding.ItemWorkoutBinding
@@ -20,6 +21,12 @@ class WorkoutAdapter(
 ) : RecyclerView.Adapter<WorkoutAdapter.Holder>() {
 
     private val items = mutableListOf<Workout>()
+
+    private companion object {
+        const val PRESS_SCALE = 0.9f
+        const val PRESS_IN_MS = 90L
+        const val PRESS_OUT_MS = 160L
+    }
 
     fun submit(workouts: List<Workout>) {
         items.clear()
@@ -45,6 +52,34 @@ class WorkoutAdapter(
 
     inner class Holder(private val binding: ItemWorkoutBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            // The play button dips while a finger is on it, like the app's other buttons.
+            binding.playButton.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        v.animate().cancel()
+                        v.animate()
+                            .scaleX(PRESS_SCALE)
+                            .scaleY(PRESS_SCALE)
+                            .setDuration(PRESS_IN_MS)
+                            .setInterpolator(DecelerateInterpolator())
+                            .start()
+                    }
+
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.animate().cancel()
+                        v.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(PRESS_OUT_MS)
+                            .setInterpolator(DecelerateInterpolator())
+                            .start()
+                    }
+                }
+                false
+            }
+        }
 
         fun bind(workout: Workout, position: Int) {
             val context = binding.root.context
@@ -75,8 +110,12 @@ class WorkoutAdapter(
             binding.moreButton.setColorFilter(muted)
 
 
-            binding.dragHandle.setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Dragging starts anywhere in the handle's column, so the whole height of the card
+            // above and below the dots can be grab. Other touches pass through as taps.
+            binding.root.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                    event.x <= binding.dragHandle.right
+                ) {
                     onDragStart(this)
                 }
                 false

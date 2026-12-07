@@ -4,7 +4,6 @@ import java.util.Locale
 
 object TimeFormat {
 
-    /** Formats a duration as m:ss, or h:mm:ss once it reaches an hour. */
     /** Minutes and seconds only, so a long step reads "99:59" rather than "1:39:59". */
     fun minutesSeconds(totalSeconds: Int): String {
         val seconds = totalSeconds.coerceAtLeast(0)
@@ -23,6 +22,4 @@ object TimeFormat {
         }
     }
 
-    /** Formats an interval duration for the edit and play lists, e.g. "30s". */
-    fun seconds(value: Int): String = "${value.coerceAtLeast(0)}s"
 }

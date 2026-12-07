@@ -9,7 +9,7 @@ object Palette {
 
     // Home chrome
     val homeSurface = 0xFF1A1F24.toInt()
-    val homeHairline = 0xFF2A3138.toInt()
+    val homeHairline = 0xFF4A5560.toInt()
 
     // Edit chrome
     val editBackground = 0xFF0E1013.toInt()
@@ -38,7 +38,6 @@ object Palette {
     )
 
     val pausedBackground = 0xFF1D1503.toInt()
-    val pausedProgress = 0xFFF5C443.toInt()
 
     fun colorOf(value: String?, fallbackIndex: Int = 0): Int {
         val parsed = value
@@ -79,39 +78,11 @@ object Palette {
         else -> 0xFFFFD9D5.toInt()
     }
 
-    fun accent(type: IntervalType?): Int = when (type) {
-        IntervalType.PREPARE -> 0xFF5FC48F.toInt()
-        IntervalType.REST -> 0xFF6FAEDD.toInt()
-        else -> 0xFFFF8F86.toInt()
-    }
-
-    fun track(type: IntervalType?): Int = when (type) {
-        IntervalType.PREPARE -> 0xFF123B24.toInt()
-        IntervalType.REST -> 0xFF123252.toInt()
-        else -> 0xFF5C211C.toInt()
-    }
-
-    fun disc(type: IntervalType?): Int = when (type) {
-        IntervalType.PREPARE -> 0xFF04170B.toInt()
-        IntervalType.REST -> 0xFF05121F.toInt()
-        else -> 0xFF1B0807.toInt()
-    }
-
-    fun surface(type: IntervalType?): Int = when (type) {
-        IntervalType.PREPARE -> 0xFF0F3520.toInt()
-        IntervalType.REST -> 0xFF0E2A44.toInt()
-        else -> 0xFF4A1512.toInt()
-    }
-
     fun progress(type: IntervalType?): Int = when (type) {
         IntervalType.PREPARE -> 0xFF34C77B.toInt()
         IntervalType.REST -> 0xFF4FA8EE.toInt()
         else -> 0xFFFF6A5C.toInt()
     }
-
-    /** Filled control circle for the current screen (the ring's own colour). */
-    fun control(type: IntervalType?): Int =
-        if (type == null) pausedProgress else progress(type)
 
     fun background(type: IntervalType?): Int = when (type) {
         IntervalType.PREPARE -> 0xFF061B0C.toInt()
@@ -133,9 +104,6 @@ object Palette {
             (Color.blue(color) + (255 - Color.blue(color)) * f).roundToInt()
         )
     }
-
-    /** Muted text tint. */
-    fun muted(color: Int): Int = tintHsv(color, 0.16f, 0.91f)
 
     /** Light outline for themed controls. */
     fun outline(color: Int): Int = tintHsv(color, 0.30f, 0.78f)

@@ -29,7 +29,7 @@ class TimerRingView @JvmOverloads constructor(
     private val segmentInset = 28.5f * density
     private val segmentStroke = 9f * density
     /** Leaves a hairline between neighbouring step segments so each one reads on its own. */
-    private val segmentGapDegrees = 2f
+    private val segmentGapDegrees = 1f
 
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

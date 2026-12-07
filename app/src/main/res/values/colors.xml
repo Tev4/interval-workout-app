@@ -11,7 +11,7 @@
     <color name="surface_field">#141A20</color>
     <color name="surface_popup">#16191D</color>
     <color name="border">#2A3138</color>
-    <color name="card_plus">#5E6A76</color>
+    <color name="card_plus">#AFBCC7</color>
 
     <color name="text_primary">#FAFCFD</color>
     <color name="text_muted">#9AA6B0</color>
@@ -33,7 +33,6 @@
     <color name="type_work">#A62A22</color>
     <color name="type_work_stepper">#B7332A</color>
     <color name="type_work_text">#FFD9D5</color>
-    <color name="type_work_surface">#4A1512</color>
     <color name="type_work_bg">#2B0D0B</color>
 
     <!-- Rest (blue) -->

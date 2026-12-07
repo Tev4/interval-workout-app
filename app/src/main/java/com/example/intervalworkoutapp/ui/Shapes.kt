@@ -22,6 +22,24 @@ object Shapes {
         }
     }
 
+    /** A rectangle with a corner radius per corner, for shapes that only meet rounding on one side. */
+    fun roundedCorners(
+        color: Int,
+        topLeftDp: Float,
+        topRightDp: Float,
+        bottomRightDp: Float,
+        bottomLeftDp: Float
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadii = floatArrayOf(
+            topLeftDp * density, topLeftDp * density,
+            topRightDp * density, topRightDp * density,
+            bottomRightDp * density, bottomRightDp * density,
+            bottomLeftDp * density, bottomLeftDp * density
+        )
+        setColor(color)
+    }
+
     fun circle(color: Int): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(color)

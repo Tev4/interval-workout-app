@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Interval Workout App</string>
+    <string name="app_name">Workout Timer</string>
 
     <!-- Home -->
     <string name="new_workout">New workout</string>
@@ -74,4 +74,7 @@
     <string name="complete_work_rest">Work · Rest</string>
     <string name="complete_work_time">Work time</string>
     <string name="close_workout">Close workout</string>
+    <string name="end_workout_message">You will lose your progress.</string>
+    <string name="end_workout">End workout</string>
+    <string name="keep_going">Keep going</string>
 </resources>
