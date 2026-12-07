@@ -261,6 +261,7 @@ class PlayWorkoutActivity : AppCompatActivity() {
         )
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             content.setPadding(
                 basePadding[0] + bars.left,
                 basePadding[1] + bars.top,
@@ -281,6 +282,12 @@ class PlayWorkoutActivity : AppCompatActivity() {
                 closeParams.marginStart = (dp(CLOSE_START_DP) - bars.left).coerceAtLeast(0)
                 closeParams.topMargin = (dp(CLOSE_TOP_DP) - bars.top).coerceAtLeast(0)
                 binding.closeButton.layoutParams = closeParams
+                // A camera cutout on a short edge lands along the ring's left side, so the ring
+                // and the steps after it step clear of it (nothing changes without a cutout).
+                val ringFrame = binding.ringView.parent as View
+                val ringParams = ringFrame.layoutParams as LinearLayout.LayoutParams
+                ringParams.marginStart = (cutout.left - bars.left).coerceAtLeast(0)
+                ringFrame.layoutParams = ringParams
             }
             insets
         }
