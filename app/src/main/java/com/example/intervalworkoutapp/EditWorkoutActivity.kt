@@ -75,6 +75,10 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
     private var sheetPopup: PopupWindow? = null
     private var pickerPopup: PopupWindow? = null
+    /** The step sheet's name field while the sheet is open, so a tap off it ends the edit. */
+    private var sheetNameField: EditText? = null
+    /** Applies the sheet's typed name, the way closing the sheet does. */
+    private var sheetCommit: (() -> Unit)? = null
     /** The name suggestions under the sheet's name field, and the card they are drawn in. */
     private var namePopup: PopupWindow? = null
     private var namePopupCard: LinearLayout? = null
@@ -206,8 +210,13 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         pressScale(binding.addIntervalButton)
         binding.addStepScrim.setOnClickListener { closeAddStepMenu() }
         binding.editScrim.setOnClickListener {
-            sheetPopup?.dismiss()
-            pickerPopup?.dismiss()
+            // While a step's name is being typed, the first tap off it only ends that edit.
+            if (sheetNameField?.hasFocus() == true) {
+                endSheetEditing()
+            } else {
+                sheetPopup?.dismiss()
+                pickerPopup?.dismiss()
+            }
         }
         binding.swatchLift.setOnClickListener { pickerPopup?.dismiss() }
 
@@ -354,6 +363,33 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             current.intervals.size,
             TimeFormat.clock(current.totalSeconds)
         )
+    }
+
+    /**
+     * A tap anywhere off the field being typed in ends that edit: the field drops its focus and
+     * caret and the keyboard goes away, instead of staying open behind whatever was tapped.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val focused = currentFocus
+            if (focused is EditText && !isInside(ev, focused)) {
+                focused.clearFocus()
+                hideKeyboard(focused)
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun isInside(event: MotionEvent, view: View): Boolean {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return event.rawX >= location[0] && event.rawX < location[0] + view.width &&
+            event.rawY >= location[1] && event.rawY < location[1] + view.height
+    }
+
+    private fun hideKeyboard(view: View) {
+        val keyboard = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        keyboard?.hideSoftInputFromWindow(view.windowToken, 0)
     }
 
     /**
@@ -515,6 +551,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         // The sheet sits on the card it edits; the scrim dims the blurred list once.
         CardLift.show(binding.root, binding.content, anchor, ContextCompat.getColor(this, R.color.scrim))
+        sheetNameField = nameField
+        sheetCommit = { commit() }
         sheetPopup = Popups.showBelow(
             anchor,
             view,
@@ -525,9 +563,37 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             hideNameSuggestions()
             commit()
             sheetPopup = null
+            sheetNameField = null
+            sheetCommit = null
             CardLift.hide(binding.root, binding.content)
+        }.also { popup ->
+            // The first tap outside ends the edit and keeps the sheet; the next one closes it.
+            popup.setTouchInterceptor { _, event ->
+                val firstTouch = event.actionMasked == MotionEvent.ACTION_DOWN ||
+                    event.actionMasked == MotionEvent.ACTION_OUTSIDE
+                // A tap off the sheet reaches this window as a down at negative or over-size
+                // coordinates, so the popup's own "outside" test is what would dismiss it.
+                val outside = event.actionMasked == MotionEvent.ACTION_OUTSIDE ||
+                    event.x < 0f || event.y < 0f ||
+                    event.x >= popup.width || event.y >= popup.height
+                if (firstTouch && outside && sheetNameField?.hasFocus() == true) {
+                    endSheetEditing()
+                    true
+                } else {
+                    false
+                }
+            }
         }
         commit()
+    }
+
+    /** Ends the step sheet's name edit without closing the sheet: focus, caret and keyboard. */
+    private fun endSheetEditing() {
+        val field = sheetNameField ?: return
+        if (!field.hasFocus()) return
+        field.clearFocus()
+        hideKeyboard(field)
+        sheetCommit?.invoke()
     }
 
     /**
