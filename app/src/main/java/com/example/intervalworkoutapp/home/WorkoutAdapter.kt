@@ -53,32 +53,28 @@ class WorkoutAdapter(
     inner class Holder(private val binding: ItemWorkoutBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
+        /** Which column the finger went down in; that button fires when it lifts. */
+        private var columnAction: (() -> Unit)? = null
+
         init {
             // The play button dips while a finger is on it, like the app's other buttons.
             binding.playButton.setOnTouchListener { v, event ->
                 when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.animate().cancel()
-                        v.animate()
-                            .scaleX(PRESS_SCALE)
-                            .scaleY(PRESS_SCALE)
-                            .setDuration(PRESS_IN_MS)
-                            .setInterpolator(DecelerateInterpolator())
-                            .start()
-                    }
-
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        v.animate().cancel()
-                        v.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(PRESS_OUT_MS)
-                            .setInterpolator(DecelerateInterpolator())
-                            .start()
-                    }
+                    MotionEvent.ACTION_DOWN -> dip(v, pressed = true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dip(v, pressed = false)
                 }
                 false
             }
+        }
+
+        private fun dip(view: View, pressed: Boolean) {
+            view.animate().cancel()
+            view.animate()
+                .scaleX(if (pressed) PRESS_SCALE else 1f)
+                .scaleY(if (pressed) PRESS_SCALE else 1f)
+                .setDuration(if (pressed) PRESS_IN_MS else PRESS_OUT_MS)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
         }
 
         fun bind(workout: Workout, position: Int) {
@@ -111,14 +107,47 @@ class WorkoutAdapter(
 
 
             // Dragging starts anywhere in the handle's column, so the whole height of the card
-            // above and below the dots can be grab. Other touches pass through as taps.
+            // above and below the dots can be grab. The play and more buttons answer over their
+            // own columns the same way, above and below the icon.
             binding.root.setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
-                    event.x <= binding.dragHandle.right
-                ) {
-                    onDragStart(this)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        columnAction = null
+                        when {
+                            event.x <= binding.dragHandle.right -> {
+                                onDragStart(this)
+                                false
+                            }
+
+                            event.x >= binding.moreButton.left -> {
+                                columnAction = { onMenu(workout, binding.root, cardColor) }
+                                true
+                            }
+
+                            event.x >= binding.playButton.left -> {
+                                columnAction = { onPlay(workout) }
+                                dip(binding.playButton, pressed = true)
+                                true
+                            }
+
+                            else -> false
+                        }
+                    }
+
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val action = columnAction
+                        columnAction = null
+                        if (action == null) {
+                            false
+                        } else {
+                            dip(binding.playButton, pressed = false)
+                            if (event.actionMasked == MotionEvent.ACTION_UP) action()
+                            true
+                        }
+                    }
+
+                    else -> columnAction != null
                 }
-                false
             }
 
             binding.root.setOnClickListener { onOpen(workout) }

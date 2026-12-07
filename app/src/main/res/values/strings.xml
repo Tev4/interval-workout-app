@@ -77,4 +77,5 @@
     <string name="end_workout_message">You will lose your progress.</string>
     <string name="end_workout">End workout</string>
     <string name="keep_going">Keep going</string>
+    <string name="step_percent">%1$d%%</string>
 </resources>

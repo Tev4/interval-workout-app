@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
 import android.widget.CompoundButton
 import android.widget.EditText
@@ -81,7 +82,10 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     private var addButtonCenter = PointF()
     private val addButtonRect = Rect()
 
+    /** The last duration used for each step type, so a new step starts at its own type's length. */
     private val lastDurations = mutableMapOf<IntervalType, Int>()
+    /** The last name given to each step type, so a new step starts with its own type's name. */
+    private val lastDescriptions = mutableMapOf<IntervalType, String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,6 +101,9 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         val saveRowBaseTop = binding.saveRow.paddingTop
         val saveRowBasePadding = binding.saveRow.paddingBottom
+        // Closing the keyboard also ends the edit: the field gives up focus, so its blinking
+        // caret does not stay behind, and a time typed into a step is committed on the way out.
+        var imeWasVisible = false
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             binding.statusBarScrim.layoutParams.height = bars.top
@@ -128,6 +135,13 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                     )
                 }
             }
+            val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (imeVisible) {
+                imeWasVisible = true
+            } else if (imeWasVisible) {
+                imeWasVisible = false
+                (currentFocus as? EditText)?.clearFocus()
+            }
             insets
         }
 
@@ -153,8 +167,13 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         workout = loaded.copy(color = color)
         original = loaded.copy(color = color)
         accent = Palette.colorOf(color)
-        loaded.intervals.forEach { lastDurations[it.type] = it.durationSeconds }
-        lastDurations.putIfAbsent(IntervalType.WORKOUT, Interval.DEFAULT_DURATION_SECONDS)
+        loaded.intervals.forEach {
+            lastDurations[it.type] = it.durationSeconds
+            lastDescriptions[it.type] = it.description
+        }
+        lastDurations.putIfAbsent(IntervalType.PREPARE, NEW_PREPARE_SECONDS)
+        lastDurations.putIfAbsent(IntervalType.WORKOUT, NEW_WORK_SECONDS)
+        lastDurations.putIfAbsent(IntervalType.REST, NEW_REST_SECONDS)
 
         adapter = IntervalAdapter(this)
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -217,6 +236,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             playTap()
             showColorPicker()
         }
+        // The back arrow, swatch and name field answer just past their own boxes too.
+        widenHeaderTouchAreas()
 
         binding.nameField.doAfterTextChanged { text ->
             if (suppressNameCallback) return@doAfterTextChanged
@@ -360,12 +381,12 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     private fun addStep(type: IntervalType, at: Int? = null, grow: Boolean = false) {
         val current = workout ?: return
         val position = at ?: current.intervals.size
-        // A new step starts with the values of the step before it: same name and duration.
-        val previous = current.intervals.getOrNull(position - 1)
+        // A new step takes its name and length from the last step of its own type, so each kind
+        // keeps its own values instead of borrowing the step in front of it.
         val step = Interval(
             type = type,
-            durationSeconds = previous?.durationSeconds ?: Interval.DEFAULT_DURATION_SECONDS,
-            description = previous?.description.orEmpty()
+            durationSeconds = lastDurations[type] ?: Interval.DEFAULT_DURATION_SECONDS,
+            description = lastDescriptions[type].orEmpty()
         )
         if (grow) adapter.growFrom(addButtonCenter, step.id)
         update { it.insertInterval(position, step) }
@@ -377,11 +398,13 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         val at = current.intervals.size
         val work = Interval(
             type = IntervalType.WORKOUT,
-            durationSeconds = lastDurations[IntervalType.WORKOUT] ?: Interval.DEFAULT_DURATION_SECONDS
+            durationSeconds = lastDurations[IntervalType.WORKOUT] ?: Interval.DEFAULT_DURATION_SECONDS,
+            description = lastDescriptions[IntervalType.WORKOUT].orEmpty()
         )
         val rest = Interval(
             type = IntervalType.REST,
-            durationSeconds = lastDurations[IntervalType.REST] ?: Interval.DEFAULT_DURATION_SECONDS
+            durationSeconds = lastDurations[IntervalType.REST] ?: Interval.DEFAULT_DURATION_SECONDS,
+            description = lastDescriptions[IntervalType.REST].orEmpty()
         )
         adapter.growFrom(addButtonCenter, work.id, rest.id)
         update { it.insertInterval(at, work).insertInterval(at + 1, rest) }
@@ -465,6 +488,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
         fun commit() {
             val name = nameField.text?.toString()?.trim().orEmpty()
+            lastDescriptions[selected] = name
             update { workout ->
                 workout.withInterval(index) { step ->
                     step.copy(description = name, type = selected)
@@ -796,6 +820,10 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 }
             )
         }
+        // A bulk rename changes names, so each type's remembered name follows the list again.
+        if (includeName) {
+            workout?.intervals?.forEach { lastDescriptions[it.type] = it.description }
+        }
     }
 
     private fun showColorPicker() {
@@ -846,6 +874,40 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             }
         }
 
+        // The space between two swatches belongs to the nearer one, so the 40dp cells answer
+        // over their gaps as well and the whole grid is live.
+        val cells = cellIds.map { view.findViewById<View>(it) }
+        val pickerOrigin = IntArray(2)
+        var nearestCell: View? = null
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.getLocationOnScreen(pickerOrigin)
+                    nearestCell = cells.minByOrNull { cell ->
+                        val location = IntArray(2)
+                        cell.getLocationOnScreen(location)
+                        val dx = location[0] - pickerOrigin[0] + cell.width / 2f - event.x
+                        val dy = location[1] - pickerOrigin[1] + cell.height / 2f - event.y
+                        dx * dx + dy * dy
+                    }
+                    nearestCell != null
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val cell = nearestCell
+                    nearestCell = null
+                    if (cell == null) {
+                        false
+                    } else {
+                        if (event.actionMasked == MotionEvent.ACTION_UP) cell.performClick()
+                        true
+                    }
+                }
+
+                else -> nearestCell != null
+            }
+        }
+
         showSwatchLift()
         binding.editScrim.isVisible = true
         binding.editScrim.alpha = 0f
@@ -871,6 +933,62 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
                 Blur.clear(binding.content)
             })
         }
+    }
+
+    /**
+     * The header's controls answer in the padding around their own boxes too: the back arrow, the
+     * swatch and the name field each take the band beside them, so a tap that lands just off a
+     * control still reaches it. Nothing on screen changes size.
+     */
+    private fun widenHeaderTouchAreas() {
+        val row = binding.nameField.parent as? View ?: return
+        val appbar = row.parent as? View ?: return
+        val swatchReach = SWATCH_TOUCH_REACH_DP * resources.displayMetrics.density
+        var tap: (() -> Unit)? = null
+        appbar.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val backRight = row.left + binding.backButton.right
+                    val swatchX = row.left + (binding.swatchButton.left + binding.swatchButton.right) / 2f
+                    val swatchY = row.top + (binding.swatchButton.top + binding.swatchButton.bottom) / 2f
+                    tap = when {
+                        // The swatch takes a square around itself: the gap before it, the margin
+                        // past it and the space above and below, right out to the header's edges.
+                        event.x in (swatchX - swatchReach)..(swatchX + swatchReach) &&
+                            event.y in (swatchY - swatchReach)..(swatchY + swatchReach) ->
+                            ({ binding.swatchButton.performClick() })
+
+                        // The meta line under the header keeps its own space.
+                        event.y > row.bottom -> null
+                        event.x <= backRight -> ({ binding.backButton.performClick() })
+                        else -> ({ focusNameField() })
+                    }
+                    tap != null
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val action = tap
+                    tap = null
+                    if (action == null) {
+                        false
+                    } else {
+                        if (event.actionMasked == MotionEvent.ACTION_UP) action()
+                        true
+                    }
+                }
+
+                else -> tap != null
+            }
+        }
+    }
+
+    /** Puts the caret at the end of the name and opens the keyboard, as a tap inside it does. */
+    private fun focusNameField() {
+        val field = binding.nameField
+        field.requestFocus()
+        field.setSelection(field.text?.length ?: 0)
+        val keyboard = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        keyboard?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
     }
 
     /** Design's `sw-swatch-lit`: a copy of the header swatch drawn above the picker scrim. */
@@ -1167,6 +1285,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         private const val MAX_STEP_SECONDS = 99 * 60 + 59
 
         private const val SWATCH_SELECTED_STROKE = 0xFFFAFCFD.toInt()
+        /** The swatch's tap square: 34dp each way covers its 44dp box and the header around it. */
+        private const val SWATCH_TOUCH_REACH_DP = 34f
 
         private const val MAX_NAME_SUGGESTIONS = 6
 

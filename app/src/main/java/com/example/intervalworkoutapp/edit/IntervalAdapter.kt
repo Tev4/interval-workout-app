@@ -128,8 +128,10 @@ class IntervalAdapter(private val listener: Listener) :
         RecyclerView.ViewHolder(binding.root) {
 
         /** Digits typed so far, so each keypress shifts into minutes and seconds. */
-        private var typedDigits = ""
+                private var typedDigits = ""
         private var formatting = false
+        /** Which column the finger went down in; that button fires when it lifts. */
+        private var columnAction: (() -> Unit)? = null
 
         init {
             // The number keypad has no colon, so the field keeps one as MM:SS while typing.
@@ -301,38 +303,109 @@ class IntervalAdapter(private val listener: Listener) :
                 binding.durationText.selectAll()
             }
 
-            binding.decreaseButton.setOnClickListener {
-                Sounds.play(binding.root.context, Cue.CLICK)
-                val index = absoluteAdapterPosition
-                finishTyping()
-                val latest = items.getOrNull(index) ?: return@setOnClickListener
-                listener.onDurationChanged(index, latest.durationSeconds - STEP_SECONDS)
-            }
-            binding.increaseButton.setOnClickListener {
-                Sounds.play(binding.root.context, Cue.CLICK)
-                val index = absoluteAdapterPosition
-                finishTyping()
-                val latest = items.getOrNull(index) ?: return@setOnClickListener
-                listener.onDurationChanged(index, latest.durationSeconds + STEP_SECONDS)
-            }
+            binding.decreaseButton.setOnClickListener { changeDuration(increase = false) }
+            binding.increaseButton.setOnClickListener { changeDuration(increase = true) }
             binding.nameBlock.setOnClickListener {
                 Sounds.play(binding.root.context, Cue.CLICK)
                 listener.onEditStep(position, binding.root)
             }
-            binding.intervalMenuButton.setOnClickListener {
-                Sounds.play(binding.root.context, Cue.CLICK)
-                listener.onStepMenu(position, binding.root)
-            }
+            binding.intervalMenuButton.setOnClickListener { openStepMenu(position) }
             // Dragging starts anywhere in the handle's column, so the whole height of the card
-            // above and below the dots can be grab. Other touches still reach the controls.
+            // above and below the dots can be grab. The stepper's - and + and the menu answer
+            // over their own columns the same way, above and below the icon.
             binding.root.setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
-                    event.x <= binding.dragHandle.right
-                ) {
-                    listener.onDragStart(this)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        columnAction = null
+                        when {
+                            event.x <= binding.dragHandle.right -> {
+                                listener.onDragStart(this)
+                                false
+                            }
+
+                            event.x >= binding.intervalMenuButton.left -> {
+                                columnAction = { openStepMenu(position) }
+                                true
+                            }
+
+                            event.x >= leftInCard(binding.increaseButton) -> {
+                                columnAction = { changeDuration(increase = true) }
+                                true
+                            }
+
+                            // The time column opens the field for typing, like a tap on it does.
+                            event.x >= leftInCard(binding.durationText) -> {
+                                columnAction = { openDurationField() }
+                                true
+                            }
+
+                            event.x >= leftInCard(binding.decreaseButton) -> {
+                                columnAction = { changeDuration(increase = false) }
+                                true
+                            }
+
+                            else -> false
+                        }
+                    }
+
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val action = columnAction
+                        columnAction = null
+                        if (action == null) {
+                            false
+                        } else {
+                            if (event.actionMasked == MotionEvent.ACTION_UP) action()
+                            true
+                        }
+                    }
+
+                    else -> columnAction != null
                 }
-                false
             }
+        }
+
+        /**
+         * A view's left edge in the card's coordinates: the stepper's buttons sit inside it, so
+         * their own left is measured from the stepper, not from the card the finger touches.
+         */
+        private fun leftInCard(view: View): Int {
+            val point = IntArray(2)
+            view.getLocationOnScreen(point)
+            val card = IntArray(2)
+            binding.root.getLocationOnScreen(card)
+            return point[0] - card[0]
+        }
+
+        /** Steps the time by a second; a column press fires this the same as the icon does. */
+        private fun changeDuration(increase: Boolean) {
+            Sounds.play(binding.root.context, Cue.CLICK)
+            val index = absoluteAdapterPosition
+            finishTyping()
+            val latest = items.getOrNull(index) ?: return
+            listener.onDurationChanged(
+                index,
+                if (increase) {
+                    latest.durationSeconds + STEP_SECONDS
+                } else {
+                    latest.durationSeconds - STEP_SECONDS
+                }
+            )
+        }
+
+        /** Puts the caret in the time field and opens the keypad, as a tap inside it does. */
+        private fun openDurationField() {
+            Sounds.play(binding.root.context, Cue.CLICK)
+            val field = binding.durationText
+            field.requestFocus()
+            field.selectAll()
+            val keyboard = field.context
+                .getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            keyboard?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
+        }
+
+        private fun openStepMenu(position: Int) {
+            Sounds.play(binding.root.context, Cue.CLICK)
+            listener.onStepMenu(position, binding.root)
         }
 
         /** Applies a time typed into the field, so a step builds on it, and closes the keyboard. */

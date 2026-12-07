@@ -77,6 +77,9 @@ class PlayWorkoutActivity : AppCompatActivity() {
     /** The step whose cue has played, and whether the workout's completion cue has. */
     private var cuedIndex = -1
     private var completionCued = false
+    /** Whether the ring reads the step as a percentage instead of a clock; kept between runs. */
+    private var showPercent = false
+    private val prefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
 
     // The completion screen has its own warm green, deliberately apart from the prepare step's.
     private val brightTop = Color.parseColor("#40C25A")
@@ -326,6 +329,12 @@ class PlayWorkoutActivity : AppCompatActivity() {
         // A short scale dip while a transport control is held, easing back on release.
         listOf(binding.previousButton, binding.pauseButton, binding.skipButton)
             .forEach { pressScale(it) }
+        // A finger that lands just beside the X, or in the gap between two circles, still counts.
+        widenCloseButton()
+        widenTransportHitAreas()
+        // Tapping the middle of the ring flips the timer between the clock and a percentage.
+        showPercent = prefs.getBoolean(KEY_SHOW_PERCENT, false)
+        setUpRingTap()
         // The completion screen's buttons dip too, less deeply because they are wide.
         listOf(binding.completePanel.completeDone, binding.completePanel.completeRepeat)
             .forEach { pressScale(it, WIDE_PRESS_SCALE) }
@@ -425,7 +434,14 @@ class PlayWorkoutActivity : AppCompatActivity() {
             renderKey = key
             render()
         }
-        binding.ringView.setProgress(viewModel.stepFraction())
+        val fraction = viewModel.stepFraction()
+        binding.ringView.setProgress(fraction)
+        // The percentage follows the arc instead of the whole second, so it climbs 1% at a time
+        // however long the step is, rather than jumping several points as the clock ticks.
+        if (showPercent) {
+            val text = percentText(fraction)
+            if (binding.stepTime.text.toString() != text) binding.stepTime.text = text
+        }
     }
 
     private fun render() {
@@ -479,7 +495,11 @@ class PlayWorkoutActivity : AppCompatActivity() {
         binding.stepKind.setTextColor(screen.ink)
         binding.stepName.setTextColor(screen.ink)
 
-        binding.stepTime.text = TimeFormat.clock(state.stepRemainingSeconds)
+        binding.stepTime.text = if (showPercent) {
+            percentText()
+        } else {
+            TimeFormat.clock(state.stepRemainingSeconds)
+        }
         binding.stepName.text = if (finished || interval == null) {
             getString(R.string.workout_complete).uppercase()
         } else {
@@ -639,31 +659,134 @@ class PlayWorkoutActivity : AppCompatActivity() {
             .isAppearanceLightStatusBars = dark
     }
 
+    /** A tap inside the ring's disc flips the countdown between the clock and a percentage. */
+    private fun setUpRingTap() {
+        val frame = binding.ringView.parent as? View ?: return
+        val reach = RING_MIDDLE_RADIUS_DP * resources.displayMetrics.density
+        var inside = false
+        frame.setOnTouchListener { _, event ->
+            val dx = event.x - frame.width / 2f
+            val dy = event.y - frame.height / 2f
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    // Only the middle, so the ring band itself is not a button.
+                    inside = dx * dx + dy * dy <= reach * reach
+                    inside
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val tapped = inside
+                    inside = false
+                    if (tapped && event.actionMasked == MotionEvent.ACTION_UP) toggleTimerDisplay()
+                    tapped
+                }
+
+                else -> inside
+            }
+        }
+    }
+
+    /** Swaps the clock for the step's percentage and back, remembering the choice. */
+    private fun toggleTimerDisplay() {
+        Sounds.play(this, Cue.CLICK)
+        showPercent = !showPercent
+        prefs.edit().putBoolean(KEY_SHOW_PERCENT, showPercent).apply()
+        // The text changed without a new second or step, so the whole frame is repainted.
+        renderKey = Long.MIN_VALUE
+        renderFrame()
+    }
+
+    /** How much of the current step has run, in whole percent, from the ring's own fraction. */
+    private fun percentText(fraction: Float = viewModel.stepFraction()): String =
+        getString(R.string.step_percent, (fraction * 100f).roundToInt().coerceIn(0, 100))
+
+    /** The middle of a control in its parent's coordinates, for hit areas bigger than it is. */
+    private fun middleOf(view: View, horizontal: Boolean): Float =
+        if (horizontal) (view.left + view.right) / 2f else (view.top + view.bottom) / 2f
+
+    /** Dips a round control while it is held, and eases it back when the finger lifts. */
+    private fun press(view: View, pressed: Boolean, scale: Float = PRESS_SCALE) {
+        view.animate().cancel()
+        view.animate()
+            .scaleX(if (pressed) scale else 1f)
+            .scaleY(if (pressed) scale else 1f)
+            .setDuration(if (pressed) PRESS_IN_MS else PRESS_OUT_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
     /** Press feedback for the round controls: a small dip on touch-down, back on release. */
     private fun pressScale(view: View, scale: Float = PRESS_SCALE) {
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> if (v.isEnabled) {
-                    v.animate().cancel()
-                    v.animate()
-                        .scaleX(scale)
-                        .scaleY(scale)
-                        .setDuration(PRESS_IN_MS)
-                        .setInterpolator(DecelerateInterpolator())
-                        .start()
+                MotionEvent.ACTION_DOWN -> if (v.isEnabled) press(v, pressed = true, scale = scale)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    press(v, pressed = false, scale = scale)
+            }
+            false
+        }
+    }
+
+    /**
+     * The close X answers over a 48 dp square instead of its 34 dp icon, so a tap that lands just
+     * beside the cross still closes the workout. Nothing on screen changes size.
+     */
+    private fun widenCloseButton() {
+        val parent = binding.closeButton.parent as? View ?: return
+        val reach = dp(CLOSE_TOUCH_DP) / 2f
+        var pressed = false
+        parent.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    pressed = abs(event.x - middleOf(binding.closeButton, horizontal = true)) <= reach &&
+                        abs(event.y - middleOf(binding.closeButton, horizontal = false)) <= reach
+                    pressed
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.animate().cancel()
-                    v.animate()
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .setDuration(PRESS_OUT_MS)
-                        .setInterpolator(DecelerateInterpolator())
-                        .start()
+                    val tapped = pressed
+                    pressed = false
+                    if (tapped && event.actionMasked == MotionEvent.ACTION_UP) {
+                        binding.closeButton.performClick()
+                    }
+                    tapped
                 }
+
+                else -> pressed
             }
-            false
+        }
+    }
+
+    /**
+     * The transport row answers in the gaps between its circles too: such a tap goes to the
+     * nearer control, which dips and fires as if its own circle had been touched.
+     */
+    private fun widenTransportHitAreas() {
+        val row = binding.pauseButton.parent as? View ?: return
+        val controls = listOf(binding.previousButton, binding.pauseButton, binding.skipButton)
+        var target: View? = null
+        row.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    target = controls.minByOrNull { abs(middleOf(it, horizontal = true) - event.x) }
+                    target?.let { press(it, pressed = true) }
+                    target != null
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val view = target
+                    target = null
+                    if (view == null) {
+                        false
+                    } else {
+                        press(view, pressed = false)
+                        if (event.actionMasked == MotionEvent.ACTION_UP) view.performClick()
+                        true
+                    }
+                }
+
+                else -> target != null
+            }
         }
     }
 
@@ -1086,6 +1209,11 @@ class PlayWorkoutActivity : AppCompatActivity() {
         private const val NEXT_CAPTION_SP = 25f
         private const val CLOSE_START_DP = 26
         private const val CLOSE_TOP_DP = 58
+        private const val CLOSE_TOUCH_DP = 48
+        /** The ring's disc reaches 118 dp from the middle; taps inside 110 dp belong to it. */
+        private const val RING_MIDDLE_RADIUS_DP = 110f
+        private const val PREFS_NAME = "playback"
+        private const val KEY_SHOW_PERCENT = "show_step_percent"
         private const val NEXT_ICON_DP = 16
         private const val NEXT_DURATION_WIDTH_DP = 52
         private const val NEXT_NAME_COLUMN_DP = 140
