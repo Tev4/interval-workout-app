@@ -183,7 +183,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/surface_edit"
-            android:orientation="vertical"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingTop="16dp"
             android:paddingEnd="16dp"
@@ -191,8 +192,9 @@
 
             <TextView
                 android:id="@+id/saveButton"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="68dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_save"
                 android:clickable="true"
                 android:elevation="2dp"
@@ -202,6 +204,21 @@
                 android:textColor="@color/bg_edit"
                 android:textSize="16sp"
                 android:textStyle="bold" />
+
+            <!-- Its own button beside Save: the same trip, with the edits stored first. It carries
+                 the home cards' play icon rather than a word. -->
+            <ImageView
+                android:id="@+id/playButton"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:layout_marginStart="10dp"
+                android:clickable="true"
+                android:contentDescription="@string/start"
+                android:focusable="true"
+                android:padding="20dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_play"
+                android:tint="@color/bg_edit" />
         </LinearLayout>
     </LinearLayout>
 

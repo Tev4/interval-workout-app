@@ -9,10 +9,12 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -34,6 +36,10 @@ object ConfirmDialog {
     private const val SCRIM_ALPHA = 0.7f
     /** The widest a prompt gets; a phone-width screen lands exactly here. */
     private const val PROMPT_MAX_WIDTH_DP = 360
+    /** The buttons are wide, so they dip less than a round control does. */
+    private const val PRESS_SCALE = 0.96f
+    private const val PRESS_IN_MS = 90L
+    private const val PRESS_OUT_MS = 160L
 
     /** Set the typeface once; the platform medium weight matches the design's 500/600 labels. */
     private val buttonFace: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
@@ -42,7 +48,10 @@ object ConfirmDialog {
         context: Context,
         message: String,
         confirmLabel: String,
-        cancelLabel: String,
+        cancelLabel: String? = null,
+        topLabel: String? = null,
+        wideLabel: String? = null,
+        onWide: (() -> Unit)? = null,
         onDismiss: (() -> Unit)? = null,
         onConfirm: () -> Unit
     ) {
@@ -95,21 +104,61 @@ object ConfirmDialog {
                     dp(44)
                 )
                 setOnClickListener { onClick() }
+                pressFeedback(this)
             }
 
-        val cancel = button(cancelLabel, filled = false) { dialog.dismiss() }
+        val cancel = cancelLabel?.let { label -> button(label, filled = false) { dialog.dismiss() } }
         val confirm = button(confirmLabel, filled = true) {
             dialog.dismiss()
             onConfirm()
         }
-        (cancel.layoutParams as LinearLayout.LayoutParams).rightMargin = dp(8)
+        cancel?.let { (it.layoutParams as LinearLayout.LayoutParams).rightMargin = dp(8) }
 
-        val actions = LinearLayout(context).apply {
+        // The row's own action takes whatever width the red button leaves, so the prompt's
+        // constructive choice is the one the thumb lands on. Pale ink on a pale fill, the way
+        // the editor's Save button reads.
+        val wide = wideLabel?.let { label ->
+            button(label, filled = false) {
+                dialog.dismiss()
+                onWide?.invoke()
+            }.apply {
+                setTextColor(PANEL)
+                background = Shapes.rounded(TITLE, 10f)
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                    rightMargin = dp(8)
+                }
+            }
+        }
+
+        val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
-            setPadding(0, dp(12), 0, 0)
-            addView(cancel)
+            cancel?.let { addView(it) }
+            wide?.let { addView(it) }
             addView(confirm)
+        }
+
+        // A full-width quiet choice above the row, for a prompt whose main way out is to stay.
+        val topRow = topLabel?.let { label ->
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(
+                    button(label, filled = false) { dialog.dismiss() }.apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            dp(44)
+                        )
+                    }
+                )
+                setPadding(0, 0, 0, dp(8))
+            }
+        }
+
+        val actions = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, 0)
+            topRow?.let { addView(it) }
+            addView(row)
         }
 
         val panel = LinearLayout(context).apply {
@@ -191,6 +240,27 @@ object ConfirmDialog {
             minOf(metrics.widthPixels, maxWidthPx),
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
+    }
+
+    /** Dips a button while it is held and eases it back on release, as the app's buttons do. */
+    private fun pressFeedback(view: View) {
+        view.setOnTouchListener { v, event ->
+            val down = when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> false
+                else -> null
+            }
+            if (down != null) {
+                v.animate().cancel()
+                v.animate()
+                    .scaleX(if (down) PRESS_SCALE else 1f)
+                    .scaleY(if (down) PRESS_SCALE else 1f)
+                    .setDuration(if (down) PRESS_IN_MS else PRESS_OUT_MS)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            false
+        }
     }
 
     private tailrec fun Context.findActivity(): Activity? = when (this) {

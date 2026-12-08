@@ -40,6 +40,16 @@ object Shapes {
         setColor(color)
     }
 
+    /** A rounded rectangle filled with a two-stop gradient, for a pill that carries a colour. */
+    fun roundedGradient(from: Int, to: Int, radiusDp: Float): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(from, to)
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * density
+        }
+
     fun circle(color: Int): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(color)

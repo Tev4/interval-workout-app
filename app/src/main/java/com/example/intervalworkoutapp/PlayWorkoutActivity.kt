@@ -13,6 +13,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -80,6 +81,8 @@ class PlayWorkoutActivity : AppCompatActivity() {
     /** Whether the ring reads the step as a percentage instead of a clock; kept between runs. */
     private var showPercent = false
     private val prefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
+    /** Whether the gesture in progress became a swipe, so the taps it crossed stay quiet. */
+    private var swipeHandled = false
 
     // The completion screen has its own warm green, deliberately apart from the prepare step's.
     private val brightTop = Color.parseColor("#40C25A")
@@ -320,19 +323,9 @@ class PlayWorkoutActivity : AppCompatActivity() {
             renderFrame()
             startTicker()
         }
-        binding.skipButton.setOnClickListener {
-            Sounds.play(this, Cue.CLICK)
-            viewModel.skip()
-            startTicker()
-            renderFrame()
-        }
+        binding.skipButton.setOnClickListener { skipStep() }
         binding.nextStepsScroll.setOnScrollChangeListener { _, _, _, _, _ -> updateNextStepsFade() }
-        binding.previousButton.setOnClickListener {
-            Sounds.play(this, Cue.CLICK)
-            viewModel.previous()
-            startTicker()
-            renderFrame()
-        }
+        binding.previousButton.setOnClickListener { previousStep() }
         // A short scale dip while a transport control is held, easing back on release.
         listOf(binding.previousButton, binding.pauseButton, binding.skipButton)
             .forEach { pressScale(it) }
@@ -347,6 +340,13 @@ class PlayWorkoutActivity : AppCompatActivity() {
             .forEach { pressScale(it, WIDE_PRESS_SCALE) }
         binding.completePanel.completeDone.setOnClickListener {
             Sounds.play(this, Cue.CLICK)
+            // Done always ends at the home screen, even when this run was started from the editor
+            // still sitting underneath: clearing back to home takes that editor with it.
+            startActivity(
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            )
             finish()
         }
         binding.completePanel.completeRepeat.setOnClickListener {
@@ -369,6 +369,15 @@ class PlayWorkoutActivity : AppCompatActivity() {
         shadowOval(binding.completePanel.completeBadge, color = Color.parseColor("#073D2680"))
 
         renderFrame()
+    }
+
+    /**
+     * The swipe is read on the way down to the children, so one that starts on the ring, the X
+     * or a control still counts; those views are told to stay quiet about the taps it crossed.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        swipeDetector.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -666,6 +675,58 @@ class PlayWorkoutActivity : AppCompatActivity() {
             .isAppearanceLightStatusBars = dark
     }
 
+    /**
+     * A left swipe steps the workout on and a right swipe steps it back, exactly as the two skip
+     * controls either side of pause do, and just as capable while paused. Sideways travel has to
+     * dominate, so scrolling the next steps never counts.
+     */
+    private val swipeDetector by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean {
+                swipeHandled = false
+                return false
+            }
+
+            override fun onFling(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                if (abs(dx) < dp(SWIPE_MIN_DISTANCE_DP)) return false
+                if (abs(dx) <= abs(dy)) return false
+                if (abs(velocityX) < dp(SWIPE_MIN_VELOCITY_DP)) return false
+                val state = viewModel.snapshot() ?: return false
+                // The same limits as the controls: nothing ahead to skip from once finished, and
+                // nothing behind to step back to before the first step.
+                if (if (dx < 0) state.finished else state.stepCount == 0) return false
+                swipeHandled = true
+                // The very same calls the two controls make, cues included.
+                if (dx < 0) skipStep() else previousStep()
+                return true
+            }
+        })
+    }
+
+    /** One step on, whether from the skip control or a left swipe. */
+    private fun skipStep() {
+        Sounds.play(this, Cue.CLICK)
+        viewModel.skip()
+        startTicker()
+        renderFrame()
+    }
+
+    /** One step back, whether from the previous control or a right swipe. */
+    private fun previousStep() {
+        Sounds.play(this, Cue.CLICK)
+        viewModel.previous()
+        startTicker()
+        renderFrame()
+    }
+
     /** A tap inside the ring's disc flips the countdown between the clock and a percentage. */
     private fun setUpRingTap() {
         val frame = binding.ringView.parent as? View ?: return
@@ -684,7 +745,9 @@ class PlayWorkoutActivity : AppCompatActivity() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val tapped = inside
                     inside = false
-                    if (tapped && event.actionMasked == MotionEvent.ACTION_UP) toggleTimerDisplay()
+                    if (tapped && event.actionMasked == MotionEvent.ACTION_UP && !swipeHandled) {
+                        toggleTimerDisplay()
+                    }
                     tapped
                 }
 
@@ -753,7 +816,7 @@ class PlayWorkoutActivity : AppCompatActivity() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val tapped = pressed
                     pressed = false
-                    if (tapped && event.actionMasked == MotionEvent.ACTION_UP) {
+                    if (tapped && event.actionMasked == MotionEvent.ACTION_UP && !swipeHandled) {
                         binding.closeButton.performClick()
                     }
                     tapped
@@ -787,7 +850,9 @@ class PlayWorkoutActivity : AppCompatActivity() {
                         false
                     } else {
                         press(view, pressed = false)
-                        if (event.actionMasked == MotionEvent.ACTION_UP) view.performClick()
+                        if (event.actionMasked == MotionEvent.ACTION_UP && !swipeHandled) {
+                            view.performClick()
+                        }
                         true
                     }
                 }
@@ -1217,6 +1282,9 @@ class PlayWorkoutActivity : AppCompatActivity() {
         private const val CLOSE_START_DP = 26
         private const val CLOSE_TOP_DP = 58
         private const val CLOSE_TOUCH_DP = 48
+        /** A swipe counts at 48 dp of travel and 200 dp a second, and must be mostly sideways. */
+        private const val SWIPE_MIN_DISTANCE_DP = 48
+        private const val SWIPE_MIN_VELOCITY_DP = 200
         /** The ring's disc reaches 118 dp from the middle; taps inside 110 dp belong to it. */
         private const val RING_MIDDLE_RADIUS_DP = 110f
         private const val PREFS_NAME = "playback"

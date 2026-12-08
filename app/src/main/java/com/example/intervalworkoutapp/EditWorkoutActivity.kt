@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -58,6 +59,7 @@ import com.example.intervalworkoutapp.ui.Shapes
 import com.example.intervalworkoutapp.ui.Sounds
 import com.example.intervalworkoutapp.ui.addGridSpacing
 import com.example.intervalworkoutapp.util.TimeFormat
+import kotlin.math.abs
 
 class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
@@ -75,6 +77,11 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
     private var sheetPopup: PopupWindow? = null
     private var pickerPopup: PopupWindow? = null
+    /** Whether the gesture in progress has been read as a swipe, and is being dropped. */
+    private var pendingSwipe = false
+    private var swipeSwallowed = false
+    /** Which way the swipe being read points: right leaves, left opens the timer. */
+    private var swipeGoesBack = true
     /** The step sheet's name field while the sheet is open, so a tap off it ends the edit. */
     private var sheetNameField: EditText? = null
     /** Applies the sheet's typed name, the way closing the sheet does. */
@@ -193,15 +200,12 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         binding.intervalList.itemAnimator = null
         setUpDragAndDrop()
 
-        // The discard prompt has its own cue, so the tap stays silent when one will appear.
-        binding.backButton.setOnClickListener {
-            if (!hasUnsavedChanges()) playTap()
-            confirmDiscard()
-        }
+        binding.backButton.setOnClickListener { leaveEditor() }
         binding.saveButton.setOnClickListener {
             Sounds.play(this, Cue.SAVE_WORKOUT)
             saveAndFinish()
         }
+        binding.playButton.setOnClickListener { startWorkout() }
         // A different cue from a tap: the + opens the step types.
         binding.addIntervalButton.setOnClickListener {
             Sounds.play(this, Cue.ADD_STEP)
@@ -318,6 +322,14 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             binding.root.findViewById<View>(id)?.background =
                 Shapes.rounded(Palette.editSurface, 19f, 1f, Palette.editHairline)
         }
+        // The Start button keeps Save's shape, painted in the workout's own colour: the swatch's
+        // colour at the top-left corner and a shade lighter at the bottom-right, carrying the same
+        // play icon as the home cards, in black.
+        val startGradient = intArrayOf(accent, Palette.lighten(accent, 0.2f))
+        val startInk = Color.BLACK
+        binding.playButton.background =
+            Shapes.roundedGradient(startGradient[0], startGradient[1], 16f)
+        binding.playButton.imageTintList = ColorStateList.valueOf(startInk)
         binding.addIntervalButton.background =
             Shapes.circleGradient(Palette.addStart, Palette.addEnd)
         // The open menu's own + is the same button, so it has to carry the same gradient.
@@ -366,10 +378,69 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     }
 
     /**
+     * A right swipe leaves the screen exactly as Back does and a left swipe opens the timer as the
+     * Play button does, wherever the swipe starts. It has to be mostly sideways, so scrolling the
+     * steps never counts.
+     */
+    private val swipeDetector by lazy {
+        val density = resources.displayMetrics.density
+        val minDistance = SWIPE_MIN_DISTANCE_DP * density
+        val minVelocity = SWIPE_MIN_VELOCITY_DP * density
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean {
+                pendingSwipe = false
+                return false
+            }
+
+            override fun onFling(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                if (abs(dx) < minDistance) return false
+                if (abs(dx) <= abs(dy)) return false
+                if (abs(velocityX) < minVelocity) return false
+                // The step types are modal over the footer, so nothing is live to swipe at there.
+                if (binding.addStepOverlay.isVisible) return false
+                swipeGoesBack = dx > 0
+                pendingSwipe = true
+                return true
+            }
+        })
+    }
+
+    /**
      * A tap anywhere off the field being typed in ends that edit: the field drops its focus and
      * caret and the keyboard goes away, instead of staying open behind whatever was tapped.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // The rest of a swipe's gesture is dropped, so the control it started on cannot also act.
+        if (swipeSwallowed) {
+            val ends = ev.actionMasked == MotionEvent.ACTION_UP ||
+                ev.actionMasked == MotionEvent.ACTION_CANCEL
+            if (ends) swipeSwallowed = false
+            return true
+        }
+        pendingSwipe = false
+        swipeDetector.onTouchEvent(ev)
+        if (pendingSwipe) {
+            pendingSwipe = false
+            // Whatever the swipe crossed is cancelled, so no card, header or button fires a tap.
+            val cancel = MotionEvent.obtain(ev)
+            cancel.action = MotionEvent.ACTION_CANCEL
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            // The swipe is reported on the lift, so only a gesture still in progress is swallowed.
+            swipeSwallowed = ev.actionMasked != MotionEvent.ACTION_UP &&
+                ev.actionMasked != MotionEvent.ACTION_CANCEL
+            // The same calls the two controls make, cues included.
+            if (swipeGoesBack) leaveEditor() else startWorkout()
+            return true
+        }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             val focused = currentFocus
             if (focused is EditText && !isInside(ev, focused)) {
@@ -1295,17 +1366,51 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     // endregion
 
     private fun saveAndFinish() {
-        val current = workout ?: run {
-            finish()
-            return
-        }
-        val updated = current.copy(name = typedName())
-        workout = updated
-        WorkoutRepository.update(this, updated)
+        storeEdits()
         finish()
     }
 
-    /** The back arrow never saves: it only leaves after the changes are discarded. */
+    /**
+     * Opens the timer on the workout as it stands. The edits are stored first, so what plays is
+     * exactly what the editor was showing, and a new workout exists on the home screen after.
+     */
+    private fun saveAndPlay() {
+        val updated = storeEdits() ?: return
+        // Nothing is left to save now, and the screen the timer returns to must show that.
+        refreshSaveState()
+        // The editor stays underneath, so closing the timer — the cross, the system back gesture
+        // or the completion screen's Done — lands back in the workout that was being edited.
+        startActivity(PlayWorkoutActivity.intent(this, updated.id))
+    }
+
+    /** Writes what is on screen to storage, typed name included, and returns the stored copy. */
+    private fun storeEdits(): Workout? {
+        val current = workout ?: return null
+        val updated = current.copy(name = typedName())
+        workout = updated
+        // What has just been written is the new baseline: the screen is clean, so leaving it
+        // needs no discard prompt when the timer sends the user back here.
+        original = updated
+        unsavedNewWorkout = false
+        WorkoutRepository.update(this, updated)
+        return updated
+    }
+
+    /**
+     * The back arrow never saves: it only leaves after the changes are discarded. The discard
+     * prompt carries its own cue, so the tap stays silent when one will appear.
+     */
+    private fun leaveEditor() {
+        if (!hasUnsavedChanges()) playTap()
+        confirmDiscard()
+    }
+
+    /** The Start button's trip, taken by the control and the left swipe alike. */
+    private fun startWorkout() {
+        playTap()
+        saveAndPlay()
+    }
+
     /** Every tap sounds the same; the + and the prompts have cues of their own. */
     private fun playTap() = Sounds.play(this, Cue.CLICK)
 
@@ -1319,7 +1424,12 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             context = this,
             message = getString(R.string.unsaved_message),
             confirmLabel = getString(R.string.discard),
-            cancelLabel = getString(R.string.keep_editing)
+            topLabel = getString(R.string.keep_editing),
+            wideLabel = getString(R.string.save),
+            onWide = {
+                Sounds.play(this, Cue.SAVE_WORKOUT)
+                saveAndFinish()
+            }
         ) {
             Sounds.play(this, Cue.CONFIRM_DESTRUCTIVE)
             finish()
@@ -1361,6 +1471,10 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
         private const val OPTION_STAGGER_MS = 45L
         private const val ANCHOR_LABEL_START_SCALE = 0f
         private const val ANCHOR_LABEL_GROW_MS = 200L
+
+        /** A swipe counts at 48 dp of travel, 200 dp a second, and must be mostly sideways. */
+        private const val SWIPE_MIN_DISTANCE_DP = 48f
+        private const val SWIPE_MIN_VELOCITY_DP = 200f
 
         private const val PRESS_SCALE = 0.92f
         private const val PRESS_IN_MS = 90L
