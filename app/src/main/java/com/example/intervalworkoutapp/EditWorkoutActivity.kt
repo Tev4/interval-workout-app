@@ -465,12 +465,17 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
     /**
      * Save only lights up when there is something to keep: a new workout always, an existing one
-     * only once it has been changed.
+     * only once it has been changed. A workout with no steps is never saved, so both footer
+     * buttons stay off until it has at least one step.
      */
     private fun refreshSaveState() {
-        val savable = unsavedNewWorkout || hasUnsavedChanges()
+        val hasSteps = workout?.intervals?.isNotEmpty() == true
+        val savable = hasSteps && (unsavedNewWorkout || hasUnsavedChanges())
         binding.saveButton.isEnabled = savable
         binding.saveButton.alpha = if (savable) 1f else SAVE_DISABLED_ALPHA
+        // The timer cannot run an empty workout either, so Play follows the same rule.
+        binding.playButton.isEnabled = hasSteps
+        binding.playButton.alpha = if (hasSteps) 1f else SAVE_DISABLED_ALPHA
     }
 
     private fun update(transform: (Workout) -> Workout) {
@@ -1366,6 +1371,7 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     // endregion
 
     private fun saveAndFinish() {
+        // An empty workout is never stored, but the screen still closes.
         storeEdits()
         finish()
     }
@@ -1386,6 +1392,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
     /** Writes what is on screen to storage, typed name included, and returns the stored copy. */
     private fun storeEdits(): Workout? {
         val current = workout ?: return null
+        // A workout with no steps has nothing to play and must not be saved.
+        if (current.intervals.isEmpty()) return null
         val updated = current.copy(name = typedName())
         workout = updated
         // What has just been written is the new baseline: the screen is clean, so leaving it
@@ -1407,6 +1415,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
 
     /** The Start button's trip, taken by the control and the left swipe alike. */
     private fun startWorkout() {
+        // The disabled button does not fire, but the left swipe still reaches this call.
+        if (workout?.intervals.isNullOrEmpty()) return
         playTap()
         saveAndPlay()
     }
@@ -1426,6 +1436,8 @@ class EditWorkoutActivity : AppCompatActivity(), IntervalAdapter.Listener {
             confirmLabel = getString(R.string.discard),
             topLabel = getString(R.string.keep_editing),
             wideLabel = getString(R.string.save),
+            // An empty workout has nothing to save, so the prompt's Save stays off.
+            wideEnabled = workout?.intervals?.isNotEmpty() == true,
             onWide = {
                 Sounds.play(this, Cue.SAVE_WORKOUT)
                 saveAndFinish()

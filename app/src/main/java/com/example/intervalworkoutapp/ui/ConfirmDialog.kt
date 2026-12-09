@@ -34,6 +34,7 @@ object ConfirmDialog {
     private const val ON_DANGER = 0xFFFFF3F2.toInt()
     private const val SCRIM = 0xFF0E1013.toInt()
     private const val SCRIM_ALPHA = 0.7f
+    private const val WIDE_DISABLED_ALPHA = 0.45f
     /** The widest a prompt gets; a phone-width screen lands exactly here. */
     private const val PROMPT_MAX_WIDTH_DP = 360
     /** The buttons are wide, so they dip less than a round control does. */
@@ -51,6 +52,7 @@ object ConfirmDialog {
         cancelLabel: String? = null,
         topLabel: String? = null,
         wideLabel: String? = null,
+        wideEnabled: Boolean = true,
         onWide: (() -> Unit)? = null,
         onDismiss: (() -> Unit)? = null,
         onConfirm: () -> Unit
@@ -124,6 +126,10 @@ object ConfirmDialog {
             }.apply {
                 setTextColor(PANEL)
                 background = Shapes.rounded(TITLE, 10f)
+                // A wide choice can be off, the way the editor's own Save button is when the
+                // workout has nothing to keep.
+                isEnabled = wideEnabled
+                alpha = if (wideEnabled) 1f else WIDE_DISABLED_ALPHA
                 layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
                     rightMargin = dp(8)
                 }
